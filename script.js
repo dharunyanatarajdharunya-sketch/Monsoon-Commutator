@@ -6,6 +6,9 @@
   const screens = [...document.querySelectorAll("[data-screen]")];
   const message = document.querySelector("#game-message");
   const mechanismPanel = document.querySelector("#mechanism-panel");
+  const progressStorageKey = "monsoon-commute-progress-v1";
+  const stableCurrentTarget = 3;
+  const levelOneTimeLimit = 90;
   const routes = [
     { name: "THE FIRST CURRENT", distance: 600, worldLength: 1650, speed: 220, mechanismCount: 1 },
     { name: "WATERMILL PATH", distance: 900, worldLength: 2250, speed: 235, mechanismCount: 3 },
@@ -38,11 +41,62 @@
     checkpoint: null,
     soundEnabled: true,
     audio: { context: null, noiseBuffer: null, sources: [] },
+    completedLevels: [],
+    stableCurrentTime: 0,
+    levelElapsed: 0,
   };
 
   const $ = (selector) => document.querySelector(selector);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const random = (min, max) => min + Math.random() * (max - min);
+
+  function loadProgress() {
+    let serialized;
+    try {
+      serialized = window.localStorage.getItem(progressStorageKey);
+    } catch (error) {
+      console.error("Could not read saved game progress.", error);
+      $("#announcer").textContent = "Saved progress is unavailable in this browser.";
+      return [];
+    }
+    if (!serialized) return [];
+
+    let progress;
+    try {
+      progress = JSON.parse(serialized);
+    } catch (error) {
+      console.error("Saved game progress is not valid JSON.", error);
+      $("#announcer").textContent = "Saved progress could not be read; completing Route 01 will save a fresh record.";
+      return [];
+    }
+    if (!progress || !Array.isArray(progress.completedLevels)
+      || !progress.completedLevels.every((level) => Number.isInteger(level) && level >= 0 && level < routes.length)) {
+      const error = new TypeError("Saved game progress has an unexpected shape.");
+      console.error("Saved game progress is invalid.", error);
+      $("#announcer").textContent = "Saved progress could not be read; completing Route 01 will save a fresh record.";
+      return [];
+    }
+    return [...new Set(progress.completedLevels)];
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(progressStorageKey, JSON.stringify({ completedLevels: game.completedLevels }));
+      return true;
+    } catch (error) {
+      console.error("Could not save game progress.", error);
+      $("#announcer").textContent = "Route complete, but browser storage could not save your unlock.";
+      return false;
+    }
+  }
+
+  function refreshLevelUnlocks() {
+    const levelTwoUnlocked = game.completedLevels.includes(0);
+    const levelTwo = $("[data-level='1']");
+    levelTwo.disabled = !levelTwoUnlocked;
+    levelTwo.classList.toggle("is-locked", !levelTwoUnlocked);
+    $("#level-2-lock").hidden = levelTwoUnlocked;
+  }
 
   function updateSoundButton() {
     const button = $(".sound-toggle");
@@ -176,8 +230,18 @@
   }
 
   function startRoute(index) {
+    if (index === 1 && !game.completedLevels.includes(0)) {
+      $("#announcer").textContent = "Complete The First Current to unlock Watermill Path.";
+      setState("levels");
+      return;
+    }
     game.routeIndex = clamp(index, 0, routes.length - 1);
     game.route = routes[game.routeIndex];
+    message.classList.remove("is-complete");
+    $("#completion-summary").hidden = true;
+    $("#unlock-level-2").hidden = true;
+    $("#retry-checkpoint").hidden = true;
+    $("[data-action='resume']").hidden = false;
     game.player = { x: 70, y: 448, width: 32, height: 52, velocityY: 0, grounded: false, facing: 1, walkTime: 0, interactionTime: 0 };
     game.platforms = game.routeIndex === 0
       ? [
@@ -228,6 +292,8 @@
     game.score = 0;
     game.roadOffset = 0;
     game.worldTime = 0;
+    game.levelElapsed = 0;
+    game.stableCurrentTime = 0;
     game.cameraX = 0;
     game.waterCooldown = 0;
     game.floodHits = 0;
@@ -253,7 +319,7 @@
       ["Test the current", "When both contacts match, test the current. A wrong connection interrupts power and raises pressure.", "Connect the current to continue."],
       ["Control the water", "Use the sluice slider to lower pressure. If power drops, the channel rises faster.", "Adjust the gate to continue."],
       ["Keep the rotor in time", "Your first turn is slow. Flip both brushes during FLIP NOW; each clean reversal speeds the rotor a little.", "Catch one rotor reversal to finish the guide."],
-      ["You’re ready", "Keep the current steady, balance the water, and reach the finish flag. Your checkpoints save each repaired wheel.", "Tutorial complete."],
+      ["You’re ready", "Hold direct current steady for three seconds with no overflow, then reach the finish flag. Your checkpoints save each repaired wheel.", "Tutorial complete."],
     ];
     const [title, copy, prompt] = lessons[Math.min(step, lessons.length - 1)];
     $("#tutorial-step-label").textContent = step === 7 ? "GUIDE COMPLETE" : `GUIDE ${step + 1} / 7`;
@@ -284,6 +350,8 @@
       x: game.player.x,
       score: game.score,
       tutorialStep: game.tutorialStep,
+      stableCurrentTime: game.stableCurrentTime,
+      levelElapsed: game.levelElapsed,
       mechanisms: game.mechanisms.map((mechanism) => ({
         active: mechanism.active,
         currentOn: mechanism.currentOn,
@@ -305,6 +373,8 @@
     if (!checkpoint) return;
     game.player = { ...game.player, x: checkpoint.x, y: 448, velocityY: 0, velocityX: 0, grounded: false, interactionTime: 0 };
     game.score = checkpoint.score;
+    game.stableCurrentTime = checkpoint.stableCurrentTime;
+    game.levelElapsed = checkpoint.levelElapsed;
     game.floodHits = 0;
     game.waterCooldown = 0;
     game.keys.clear();
@@ -337,25 +407,102 @@
     $("#progress-fill").style.width = `${Math.min(100, (travelled / game.route.distance) * 100)}%`;
   }
 
+  function formatClock(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    return `${minutes}:${String(remainder).padStart(2, "0")}`;
+  }
+
+  function updateFinalObjective(dt) {
+    const banner = $("#objective-banner");
+    banner.hidden = game.routeIndex !== 0;
+    if (game.routeIndex !== 0) return;
+
+    game.levelElapsed += dt;
+    const mechanism = game.mechanisms[0];
+    const stable = mechanism.currentOn && mechanism.timingFlips > 0 && !mechanism.overflowing;
+    game.stableCurrentTime = stable
+      ? Math.min(stableCurrentTarget, game.stableCurrentTime + dt)
+      : 0;
+
+    let instruction = "Restore the commutator to start the current.";
+    if (mechanism.active && !mechanism.currentOn) instruction = "Reconnect the brushes; interrupted current cannot count as stable.";
+    else if (mechanism.currentOn && mechanism.timingFlips === 0) instruction = "Catch one rotor reversal, then hold the current steady.";
+    else if (mechanism.overflowing) instruction = "Open the sluice gate and clear the overflow.";
+    else if (game.stableCurrentTime < stableCurrentTarget) {
+      instruction = `Keep current steady and water below overflow for ${Math.ceil(stableCurrentTarget - game.stableCurrentTime)} more seconds.`;
+    } else instruction = "Current stable and sluice clear. Reach the finish flag.";
+
+    const copy = $("#objective-copy");
+    if (copy.textContent !== instruction) copy.textContent = instruction;
+    const remaining = Math.max(0, Math.ceil(levelOneTimeLimit - game.levelElapsed));
+    const clock = $("#objective-clock");
+    const timeLabel = formatClock(remaining);
+    if (clock.textContent !== timeLabel) clock.textContent = timeLabel;
+    $("#objective-progress-fill").style.width = `${(game.stableCurrentTime / stableCurrentTarget) * 100}%`;
+  }
+
   function routeRequirementsMet() {
     return game.mechanisms.every((mechanism) => mechanism.currentOn
-      && (game.routeIndex !== 0 || mechanism.timingFlips > 0));
+      && (game.routeIndex !== 0 || (
+        mechanism.timingFlips > 0
+        && !mechanism.overflowing
+        && game.stableCurrentTime >= stableCurrentTarget
+      )));
+  }
+
+  function calculateCompletionScore() {
+    const powered = game.mechanisms.filter((mechanism) => mechanism.currentOn).length;
+    const base = powered * 1000;
+    const stability = game.routeIndex === 0 ? Math.round(game.stableCurrentTime * 100) : 0;
+    const water = game.mechanisms.filter((mechanism) => !mechanism.overflowing).length * 250;
+    const remainingSeconds = game.routeIndex === 0
+      ? Math.max(0, Math.ceil(levelOneTimeLimit - game.levelElapsed)) : 0;
+    const time = remainingSeconds * 25;
+    return { base, stability, water, time, remainingSeconds, total: base + stability + water + time };
   }
 
   function showResult(won) {
+    const isLevelOne = game.routeIndex === 0;
     $("#message-eyebrow").textContent = won ? "THE WATER IS FLOWING" : "CHANNEL OVERFLOW";
-    $("#message-title").innerHTML = won ? "The valley is alive<span>.</span>" : "The water got ahead<span>.</span>";
+    $("#message-title").innerHTML = won
+      ? isLevelOne ? "Current steady<span>.</span>" : "The valley is alive<span>.</span>"
+      : "The water got ahead<span>.</span>";
     $("#message-copy").textContent = won
-      ? `You powered every commutator on ${game.route.name.toLowerCase()}. The terraces are glowing again.`
+      ? isLevelOne
+        ? "You held direct current steady, kept the sluice below overflow, and completed The First Current."
+        : `You powered every commutator on ${game.route.name.toLowerCase()}. The terraces are glowing again.`
       : `Your last checkpoint is safe. Retry there with ${game.score} of ${game.mechanisms.length} commutators still powered.`;
+    message.classList.toggle("is-complete", won);
+    $("#completion-summary").hidden = !won;
+    $("#unlock-level-2").hidden = !(won && isLevelOne);
+    let progressSaved = true;
+    if (won) {
+      const score = calculateCompletionScore();
+      $("#completion-score").textContent = score.total.toLocaleString();
+      $("#completion-base").textContent = `+${score.base.toLocaleString()}`;
+      $("#completion-stability").textContent = `+${score.stability.toLocaleString()}`;
+      $("#completion-water").textContent = `+${score.water.toLocaleString()}`;
+      $("#completion-time").textContent = `${formatClock(score.remainingSeconds)} · +${score.time.toLocaleString()}`;
+      if (!game.completedLevels.includes(game.routeIndex)) game.completedLevels.push(game.routeIndex);
+      progressSaved = saveProgress();
+      refreshLevelUnlocks();
+    }
     $("[data-action='resume']").hidden = true;
     $("#retry-checkpoint").hidden = won;
     setState(won ? "complete" : "gameover");
-    $("#announcer").textContent = won ? "Route complete. All commutators are active." : "Channel overflow. Retry from your last checkpoint.";
+    $("#announcer").textContent = won
+      ? isLevelOne
+        ? progressSaved ? "Route one complete. Level two is unlocked and saved." : "Route one complete. Level two is unlocked for this visit, but could not be saved."
+        : "Route complete. All commutators are active."
+      : "Channel overflow. Retry from your last checkpoint.";
   }
 
   function pauseGame() {
     if (game.state !== "playing") return;
+    message.classList.remove("is-complete");
+    $("#completion-summary").hidden = true;
+    $("#unlock-level-2").hidden = true;
     $("#message-eyebrow").textContent = "JUST A LITTLE BREAK";
     $("#message-title").innerHTML = "Take a breather<span>.</span>";
     $("#message-copy").textContent = "The rain will wait. Your route is right where you left it.";
@@ -881,12 +1028,15 @@
   }
 
   function drawRouteMarkers(cameraX) {
-    const syncRequired = game.routeIndex === 0
-      && game.mechanisms.some((mechanism) => mechanism.active)
-      && !game.mechanisms.some((mechanism) => mechanism.timingFlips > 0);
+    const levelOneMechanism = game.routeIndex === 0 ? game.mechanisms[0] : null;
+    const finishLabel = levelOneMechanism && levelOneMechanism.active
+      ? !levelOneMechanism.timingFlips ? "SYNC"
+        : levelOneMechanism.overflowing ? "FLOW"
+          : game.stableCurrentTime < stableCurrentTarget ? "HOLD" : "FINISH"
+      : "FINISH";
     const markers = [
       { x: 130, label: "START", color: "#a4e2ca" },
-      { x: game.route.worldLength - 48, label: syncRequired ? "SYNC" : "FINISH", color: "#f0d48f" },
+      { x: game.route.worldLength - 48, label: finishLabel, color: "#f0d48f" },
     ];
     markers.forEach((marker) => {
       const x = marker.x - cameraX;
@@ -1374,6 +1524,7 @@
     if (game.state !== "playing") return;
     updateElectrical();
     updateWater(dt);
+    updateFinalObjective(dt);
     const player = game.player;
     const right = game.keys.has("ArrowRight") || game.keys.has("d") || game.touchDirection === 1;
     const left = game.keys.has("ArrowLeft") || game.keys.has("a") || game.touchDirection === -1;
@@ -1474,6 +1625,7 @@
     else {
       updateElectrical();
       updateWater(dt);
+      updateFinalObjective(dt);
       updateHud();
       updatePuzzlePanel();
     }
@@ -1561,6 +1713,9 @@
     updateWaterDisplay(game.puzzleMechanism);
     advanceTutorial(5, 6);
   });
+  game.completedLevels = loadProgress();
+  refreshLevelUnlocks();
+  updateSoundButton();
   seedRain();
   drawBackground(0);
 })();

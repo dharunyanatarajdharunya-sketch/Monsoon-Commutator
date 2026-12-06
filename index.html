@@ -58,9 +58,10 @@
               <strong>The First Current</strong><span class="level-description">One calm waterway. Your first wheel to set turning.</span>
               <span class="level-meta"><span>CHILL</span><span>600 m&nbsp; →</span></span>
             </button>
-            <button class="level-card" data-level="1">
+            <button class="level-card is-locked" data-level="1" disabled>
               <span class="level-number">ROUTE 02</span><span class="level-icon">⚡</span>
               <strong>Watermill Path</strong><span class="level-description">Step lively over the old sluice channels.</span>
+              <span class="level-unlock-note" id="level-2-lock">Complete Route 01 to unlock</span>
               <span class="level-meta"><span>STEADY</span><span>900 m&nbsp; →</span></span>
             </button>
             <button class="level-card" data-level="2">
@@ -96,6 +97,11 @@
             <button class="pause-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
           </div>
           <canvas id="game-canvas" width="960" height="600" aria-label="Platform game in a terraced paddy. Walk with left and right arrows, jump with up or space, and press E near a commutator."></canvas>
+          <aside class="objective-banner" id="objective-banner" hidden aria-label="Level 1 objective">
+            <div class="objective-heading"><span>FINAL OBJECTIVE</span><strong>TIME BONUS <b id="objective-clock">1:30</b></strong></div>
+            <p id="objective-copy">Restore the commutator, synchronize the rotor, and keep the channel clear.</p>
+            <div class="objective-progress"><span id="objective-progress-fill"></span></div>
+          </aside>
           <aside class="tutorial-card" id="tutorial-card" aria-label="Step-by-step tutorial">
             <div class="tutorial-topline"><span id="tutorial-step-label">GUIDE 1 / 7</span><button data-action="skip-tutorial">Skip guide</button></div>
             <h3 id="tutorial-title">Walk the terraces</h3>
@@ -168,6 +174,16 @@
               <p class="eyebrow" id="message-eyebrow">JUST A LITTLE BREAK</p>
               <h2 id="message-title">Take a breather<span>.</span></h2>
               <p id="message-copy">The rain will wait. Your route is right where you left it.</p>
+              <div class="completion-summary" id="completion-summary" hidden>
+                <div class="completion-total"><span>ROUTE SCORE</span><strong id="completion-score">0</strong></div>
+                <div class="completion-breakdown">
+                  <span>Commutator <b id="completion-base">0</b></span>
+                  <span>Stable current <b id="completion-stability">0</b></span>
+                  <span>Clear sluice <b id="completion-water">0</b></span>
+                  <span>Time remaining <b id="completion-time">0</b></span>
+                </div>
+              </div>
+              <button class="button button-primary unlock-level-button" id="unlock-level-2" data-action="unlock-level-2" hidden><span>Level 2 unlocked — continue</span><span class="button-arrow">→</span></button>
               <button class="button button-primary" data-action="resume"><span>Back on the road</span><span class="button-arrow">→</span></button>
               <button class="button button-primary retry-checkpoint" id="retry-checkpoint" data-action="retry-checkpoint" hidden><span>Retry from checkpoint</span><span class="button-arrow">↻</span></button>
               <button class="button button-quiet message-secondary" data-action="restart">Start this route over</button>

@@ -116,6 +116,10 @@ h1, h2, h3, p { margin-top: 0; }
 .level-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-left: 55px; }
 .level-card { min-height: 258px; padding: 20px 19px 16px; display: flex; flex-direction: column; align-items: flex-start; border: 1px solid rgba(206, 225, 233, .12); border-radius: 7px; background: linear-gradient(150deg, rgba(45, 68, 87, .78), rgba(24, 39, 59, .92)); color: var(--ink); text-align: left; cursor: pointer; transition: transform .18s, border-color .18s, background .18s; }
 .level-card:hover { border-color: rgba(164, 226, 202, .58); background: linear-gradient(150deg, rgba(54, 83, 98, .9), rgba(27, 45, 62, .96)); }
+.level-card:disabled { opacity: .63; cursor: not-allowed; }
+.level-card:disabled:hover { transform: none; border-color: rgba(206, 225, 233, .12); }
+.level-unlock-note { margin: 3px 0 7px; color: var(--gold); font: 7px var(--mono); letter-spacing: .04em; }
+.level-unlock-note[hidden] { display: none; }
 .level-number { color: #9bafbb; font-size: 8px; }
 .level-icon { display: grid; place-items: center; width: 47px; height: 47px; margin: 23px 0 17px; border-radius: 50%; background: rgba(164, 226, 202, .12); color: var(--mint); font-size: 23px; }
 .level-card:nth-child(2) .level-icon { color: var(--gold); background: rgba(240, 199, 126, .12); }
@@ -167,6 +171,13 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .tutorial-progress span { display: block; width: 14%; height: 100%; background: var(--mint); transition: width .25s ease; }
 .tutorial-card.is-complete { border-color: rgba(240, 199, 126, .42); }
 .tutorial-highlight { position: relative; z-index: 7; outline: 2px solid #f0d48f !important; outline-offset: 3px !important; box-shadow: 0 0 15px 4px rgba(240, 199, 126, .58) !important; animation: tutorial-glow 1s ease-in-out infinite alternate; }
+.objective-banner { position: absolute; z-index: 3; right: 17px; bottom: 17px; width: min(250px, calc(100% - 34px)); padding: 11px 13px 10px; border: 1px solid rgba(164, 226, 202, .36); border-radius: 6px; background: rgba(17, 36, 44, .91); box-shadow: 0 7px 24px rgba(10, 25, 30, .28); }
+.objective-heading { display: flex; justify-content: space-between; gap: 8px; color: var(--mint); font: 7px var(--mono); letter-spacing: .08em; }
+.objective-heading strong { color: #b6c8c0; font-weight: 400; }
+.objective-heading b { color: var(--gold); font-weight: 500; }
+.objective-banner p { margin: 7px 0 8px; color: #d3ded7; font-size: 9px; line-height: 1.45; }
+.objective-progress { height: 3px; overflow: hidden; border-radius: 3px; background: rgba(213, 230, 219, .15); }
+.objective-progress span { display: block; width: 0; height: 100%; background: var(--mint); transition: width .2s linear; }
 .control-button { width: 52px; height: 46px; border: 1px solid rgba(229, 241, 238, .43); border-radius: 8px; background: rgba(20, 35, 51, .65); color: white; font-size: 23px; touch-action: none; }
 .control-button:active { background: rgba(164, 226, 202, .35); }
 .game-message { position: absolute; z-index: 5; inset: 71px 0 0; display: grid; place-items: center; padding: 20px; background: rgba(10, 19, 30, .65); backdrop-filter: blur(5px); }
@@ -175,6 +186,13 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .message-card h2 { margin: 12px 0 9px; font: 500 34px var(--serif); }
 .message-card > p:not(.eyebrow) { margin: 0 auto 20px; color: #acb9c3; font-size: 12px; line-height: 1.6; }
 .message-card .button-primary { width: 100%; }
+.game-message.is-complete .message-card { animation: completion-pop .55s cubic-bezier(.2, .8, .2, 1) both; border-color: rgba(164, 226, 202, .48); }
+.completion-summary { margin: 0 0 15px; padding: 12px 14px; border: 1px solid rgba(164, 226, 202, .22); border-radius: 6px; background: rgba(19, 42, 48, .72); text-align: left; }
+.completion-total { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid var(--line); color: #a9c5bc; font: 8px var(--mono); letter-spacing: .08em; }
+.completion-total strong { color: var(--gold); font: 600 22px var(--mono); text-shadow: 0 0 12px rgba(240, 199, 126, .25); }
+.completion-breakdown { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding-top: 9px; color: #aebdc1; font: 8px var(--mono); }
+.completion-breakdown b { color: #d8e8d9; font-weight: 500; text-align: right; }
+.unlock-level-button { margin-bottom: 5px; }
 .message-secondary { display: block; width: 100%; padding: 12px 4px 5px; text-align: center; font-size: 11px; }
 
 .mechanism-panel { position: absolute; z-index: 6; inset: 71px 0 0; display: grid; place-items: center; overflow: auto; padding: 18px; background: rgba(11, 24, 35, .76); backdrop-filter: blur(7px); }
@@ -258,6 +276,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 @keyframes current-flow { to { stroke-dashoffset: -26; } }
 @keyframes warning-pulse { to { opacity: .58; } }
 @keyframes tutorial-glow { to { box-shadow: 0 0 21px 7px rgba(240, 199, 126, .76); } }
+@keyframes completion-pop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 @media (max-width: 760px) {
   body { padding: 16px 14px 14px; }
@@ -339,6 +358,8 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .message-card { padding: 27px 23px; }
   .mechanism-panel { inset: 72px 0 0; align-items: start; padding: 12px; }
   .tutorial-card { top: 80px; left: 10px; width: min(245px, calc(100% - 20px)); }
+  .objective-banner { right: 10px; bottom: 76px; width: min(230px, calc(100% - 20px)); }
+  .objective-banner p { font-size: 8px; }
   .mechanism-card { padding: 22px 16px 18px; }
   .mechanism-card h2 { font-size: 23px; }
   .brush-controls { gap: 7px; }
