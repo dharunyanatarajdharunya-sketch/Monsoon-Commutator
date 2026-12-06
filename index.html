@@ -80,7 +80,7 @@
           <div class="instruction-grid">
             <article class="instruction-card"><span class="instruction-icon">↔</span><div><h3>Walk the terraces</h3><p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move. On a phone, hold the arrows.</p></div></article>
             <article class="instruction-card"><span class="instruction-icon star-icon">↥</span><div><h3>Jump the gaps</h3><p>Press <kbd>↑</kbd>, <kbd>W</kbd>, or <kbd>Space</kbd> to jump onto ledges and over rocks.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon">⚡</span><div><h3>Balance the sluices</h3><p>Press <kbd>E</kbd> by a copper wheel. Flip the brushes, test the current, and adjust the gate before the channel overflows.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">⚡</span><div><h3>Keep the current steady</h3><p>Press <kbd>E</kbd> by a commutator. Align the brushes, test the current, and flip both together when the rotor cue appears.</p></div></article>
             <article class="instruction-card"><span class="instruction-icon">Ⅱ</span><div><h3>Take a breather</h3><p>Press <kbd>Esc</kbd> or use the pause button whenever you need a moment.</p></div></article>
           </div>
           <button class="button button-primary instruction-cta" data-action="levels"><span>Sounds good — choose a route</span><span class="button-arrow">→</span></button>
@@ -90,7 +90,7 @@
           <div class="game-hud">
             <div class="hud-route"><span class="hud-pin">●</span><div><span class="hud-label">ON THE TRAIL</span><strong id="hud-route-name">LOWER VALLEY</strong></div></div>
             <div class="hud-progress"><div class="progress-label"><span>TRAIL PROGRESS</span><strong><span id="hud-distance">0</span><span class="hud-divider"> / </span><span id="hud-target">600</span> m</strong></div><div class="progress-track"><span id="progress-fill"></span></div></div>
-            <div class="hud-score"><span class="hud-label">POWER RESTORED</span><strong>⚡ <span id="hud-score">0 / 3</span></strong></div>
+            <div class="hud-score"><span class="hud-label">DIRECT CURRENT</span><strong>⚡ <span id="hud-score">0/1 ON</span></strong></div>
             <div class="hud-water"><span class="hud-label">WATER PRESSURE</span><strong>◉ <span id="hud-water">LOW</span></strong></div>
             <button class="pause-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
           </div>
@@ -133,8 +133,15 @@
                 <div class="circuit-caption"><span><i class="wire-key"></i> COPPER BRUSHES</span><span class="flow-key"><i class="flow-dot"></i> DC CURRENT</span></div>
               </div>
               <div class="brush-controls">
-                <button class="brush-toggle" data-brush="positive"><span class="brush-polarity">+</span><span><small>POSITIVE BRUSH</small><strong id="positive-position">Segment A</strong></span><span class="flip-mark">↻</span></button>
-                <button class="brush-toggle" data-brush="negative"><span class="brush-polarity negative-polarity">−</span><span><small>NEGATIVE BRUSH</small><strong id="negative-position">Segment A</strong></span><span class="flip-mark">↻</span></button>
+                <button class="brush-toggle" data-brush="positive"><span class="brush-polarity">+</span><span><small id="positive-target">POSITIVE · TARGET B</small><strong id="positive-position">Segment A</strong></span><span class="flip-mark">↻</span></button>
+                <button class="brush-toggle" data-brush="negative"><span class="brush-polarity negative-polarity">−</span><span><small id="negative-target">NEGATIVE · TARGET A</small><strong id="negative-position">Segment A</strong></span><span class="flip-mark">↻</span></button>
+              </div>
+              <div class="electrical-readout">
+                <span>DIRECT CURRENT</span><strong id="current-status">WAITING</strong>
+              </div>
+              <div class="rotor-timing">
+                <div><span>ROTOR REVERSAL</span><strong id="rotor-countdown">--</strong></div>
+                <div class="rotor-timing-track"><span id="rotor-timing-fill"></span></div>
               </div>
               <div class="water-control">
                 <div class="water-control-heading"><span>SLUICE GATE · FLOW CONTROL</span><strong id="sluice-opening-label">35%</strong></div>
@@ -144,6 +151,7 @@
                 <p class="overflow-warning" id="overflow-warning" hidden>⚠ CHANNEL OVERFLOW — OPEN THE GATE TO LOWER THE WATER</p>
               </div>
               <p class="circuit-feedback" id="circuit-feedback" role="status" aria-live="polite">Set the brushes to opposite segments to close the circuit.</p>
+              <button class="button button-quiet synchronized-flip" data-action="flip-brushes" hidden><span>Synchronize both brushes</span><span class="button-arrow">↻</span></button>
               <button class="button button-primary circuit-check" data-action="check-current"><span>Test the current</span><span class="button-arrow">⚡</span></button>
               <button class="button button-primary circuit-close" data-action="puzzle-close" hidden><span>Back to the terraces</span><span class="button-arrow">→</span></button>
             </div>

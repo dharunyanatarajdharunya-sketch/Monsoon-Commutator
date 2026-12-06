@@ -215,6 +215,18 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .circuit-feedback.is-error { color: #eea89e; }
 .circuit-check, .circuit-close { width: 100%; min-width: 0; min-height: 43px; font-size: 12px; }
 .water-control { margin-top: 12px; padding: 11px 12px 9px; border: 1px solid rgba(115, 193, 184, .2); border-radius: 6px; background: rgba(15, 34, 43, .56); }
+.electrical-readout, .rotor-timing > div:first-child { display: flex; align-items: center; justify-content: space-between; color: #a7bbb6; font: 7px var(--mono); letter-spacing: .1em; }
+.electrical-readout { margin-top: 12px; padding: 8px 10px; border: 1px solid rgba(203, 222, 216, .12); border-radius: 5px; background: rgba(12, 25, 34, .58); }
+.electrical-readout strong { color: #bdc9c4; font-size: 8px; }
+.electrical-readout.is-live strong { color: var(--mint); text-shadow: 0 0 8px rgba(117, 231, 194, .5); }
+.electrical-readout.is-error strong { color: #eea89e; }
+.rotor-timing { margin: 9px 2px 0; }
+.rotor-timing > div:first-child { font-size: 6px; }
+.rotor-timing > div:first-child strong { color: #ddc58c; font: 8px var(--mono); }
+.rotor-timing-track { height: 3px; margin-top: 5px; overflow: hidden; border-radius: 4px; background: rgba(213, 230, 219, .12); }
+.rotor-timing-track span { display: block; width: 0; height: 100%; background: #d3b678; transition: width .15s linear, background .15s; }
+.rotor-timing.is-warning .rotor-timing-track span { background: #eb9a7f; }
+.synchronized-flip { width: 100%; justify-content: center; padding: 8px 4px; color: #d9c58f; font-size: 10px; }
 .water-control-heading, .water-meter { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #a9bdba; font: 7px var(--mono); letter-spacing: .08em; }
 .water-control-heading strong { color: var(--mint); font-size: 10px; }
 #sluice-control { display: block; width: 100%; height: 18px; margin: 6px 0 3px; accent-color: #9ddfc4; cursor: pointer; }

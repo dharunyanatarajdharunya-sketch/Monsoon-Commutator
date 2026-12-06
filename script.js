@@ -91,6 +91,12 @@
       required: index % 2 === 0 ? { positive: 1, negative: 0 } : { positive: 0, negative: 1 },
       feedback: "",
       feedbackUntil: 0,
+      currentOn: false,
+      commutatorPhase: 0,
+      phasePeriod: 5,
+      nextPhaseAt: 0,
+      phaseTransitionUntil: 0,
+      transitionOldPhase: 0,
       waterLevel: .2,
       gateOpening: .35,
       pressure: .3,
@@ -112,7 +118,8 @@
   function updateHud() {
     const travelled = Math.min(game.route.distance, Math.floor(game.player.x / game.route.worldLength * game.route.distance));
     $("#hud-distance").textContent = travelled;
-    $("#hud-score").textContent = `${game.score} / ${game.mechanisms.length}`;
+    const liveCount = game.mechanisms.filter((mechanism) => mechanism.currentOn).length;
+    $("#hud-score").textContent = `${liveCount}/${game.mechanisms.length} ON`;
     const pressure = Math.max(0, ...game.mechanisms.map((mechanism) => mechanism.pressure));
     const overflow = game.mechanisms.some((mechanism) => mechanism.overflowing);
     $("#hud-water").textContent = overflow ? "OVERFLOW" : pressure > .86 ? "HIGH" : pressure > .56 ? "RISING" : "LOW";
@@ -161,6 +168,8 @@
       }
     } else if (action === "check-current") {
       checkCurrent();
+    } else if (action === "flip-brushes") {
+      flipBrushesTogether();
     }
   }
 
@@ -668,14 +677,14 @@
     if (x < -60 || x > canvas.width + 60) return;
     const y = mechanism.y;
     const wheelY = y - 41;
-    const rotation = game.worldTime * (mechanism.active ? 2.5 : .48) + mechanism.phase;
+    const rotation = game.worldTime * (mechanism.currentOn ? .62 : .28) + mechanism.phase;
     ctx.save();
-    ctx.strokeStyle = mechanism.active ? "#9de8c5" : "#786847";
-    ctx.lineWidth = mechanism.active ? 3 : 2;
+    ctx.strokeStyle = mechanism.currentOn ? "#9de8c5" : "#786847";
+    ctx.lineWidth = mechanism.currentOn ? 3 : 2;
     ctx.lineCap = "round";
-    ctx.setLineDash(mechanism.active ? [8, 7] : []);
+    ctx.setLineDash(mechanism.currentOn ? [8, 7] : []);
     ctx.lineDashOffset = -game.worldTime * 28;
-    if (mechanism.active) {
+    if (mechanism.currentOn) {
       ctx.shadowColor = "#8fffd0";
       ctx.shadowBlur = 10;
     }
@@ -688,7 +697,7 @@
     ctx.lineTo(x + 22, y - 42);
     ctx.stroke();
     ctx.restore();
-    if (mechanism.active) {
+    if (mechanism.currentOn) {
       ctx.fillStyle = "rgba(247, 215, 137, .13)";
       ctx.beginPath();
       ctx.arc(x, wheelY, 42 + Math.sin(game.worldTime * 5 + mechanism.phase) * 3, 0, Math.PI * 2);
@@ -696,7 +705,7 @@
     }
     ctx.fillStyle = "#514c3c";
     ctx.fillRect(x - 26, y - 23, 52, 23);
-    ctx.fillStyle = mechanism.active ? "#77c9ac" : "#b98b55";
+    ctx.fillStyle = mechanism.currentOn ? "#77c9ac" : "#b98b55";
     ctx.fillRect(x - 20, y - 19, 40, 15);
     ctx.fillStyle = "#5f5545";
     ctx.fillRect(x - 4, y - 70, 8, 48);
@@ -713,7 +722,7 @@
     ctx.beginPath();
     ctx.arc(x, wheelY, 22, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = mechanism.active ? "#baf0d2" : "#ebd09a";
+    ctx.strokeStyle = mechanism.currentOn ? "#baf0d2" : "#ebd09a";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(x, wheelY, 15, 0, Math.PI * 2);
@@ -723,7 +732,7 @@
     [positiveAngle, negativeAngle].forEach((angle, index) => {
       const brushX = x + Math.cos(angle) * 23;
       const brushY = wheelY + Math.sin(angle) * 23;
-      ctx.fillStyle = mechanism.active ? "#a4e2ca" : index === 0 ? "#e4bd7b" : "#9bc5d5";
+      ctx.fillStyle = mechanism.currentOn ? "#a4e2ca" : index === 0 ? "#e4bd7b" : "#9bc5d5";
       ctx.save();
       ctx.translate(brushX, brushY);
       ctx.rotate(angle);
@@ -734,7 +743,7 @@
     ctx.save();
     ctx.translate(x, wheelY);
     ctx.rotate(rotation);
-    ctx.strokeStyle = mechanism.active ? "#a4e2ca" : "#dfc08a";
+    ctx.strokeStyle = mechanism.currentOn ? "#a4e2ca" : "#dfc08a";
     ctx.lineWidth = 3;
     for (let spoke = 0; spoke < 4; spoke += 1) {
       ctx.rotate(Math.PI / 2);
@@ -743,12 +752,12 @@
       ctx.lineTo(0, -19);
       ctx.stroke();
     }
-    ctx.fillStyle = mechanism.active ? "#f5e29b" : "#f1d39a";
+    ctx.fillStyle = mechanism.currentOn ? "#f5e29b" : "#f1d39a";
     ctx.beginPath();
     ctx.arc(0, 0, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    if (mechanism.active) {
+    if (mechanism.currentOn) {
       for (let spark = 0; spark < 3; spark += 1) {
         const sparkY = y - 77 - ((game.worldTime * 35 + spark * 23 + mechanism.phase * 9) % 48);
         ctx.fillStyle = spark % 2 ? "#b8efca" : "#f1d78f";
@@ -831,7 +840,7 @@
   }
 
   function drawInteractionPrompt(cameraX) {
-    const nearest = game.mechanisms.find((mechanism) => !mechanism.active && Math.abs(mechanism.x - game.player.x) < 82);
+    const nearest = game.mechanisms.find((mechanism) => Math.abs(mechanism.x - game.player.x) < 82);
     if (!nearest) return;
     const x = nearest.x - cameraX;
     const y = nearest.y - 111;
@@ -841,31 +850,64 @@
     ctx.fillStyle = "#f4eedc";
     ctx.font = "12px 'DM Sans', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("E  Repair commutator", x, y + 10);
+    ctx.fillText(nearest.currentOn ? "E  Tune brush contacts" : "E  Repair commutator", x, y + 10);
   }
 
   function updatePuzzlePanel() {
     const mechanism = game.puzzleMechanism;
     if (!mechanism) return;
-    const connected = mechanism.brushes.positive === mechanism.required.positive
-      && mechanism.brushes.negative === mechanism.required.negative;
+    const connected = brushesMatchPhase(mechanism, mechanism.commutatorPhase);
+    const oldPhaseConnected = mechanism.phaseTransitionUntil > game.worldTime
+      && brushesMatchPhase(mechanism, mechanism.transitionOldPhase);
     const board = $(".circuit-board");
-    board.classList.toggle("is-live", mechanism.active);
-    board.classList.toggle("is-ready", connected && !mechanism.active);
-    board.classList.toggle("is-error", !connected && mechanism.feedback === "incorrect");
+    board.classList.toggle("is-live", mechanism.currentOn);
+    board.classList.toggle("is-ready", connected && !mechanism.currentOn);
+    board.classList.toggle("is-error", mechanism.active && !mechanism.currentOn || !connected && mechanism.feedback === "incorrect");
     $("[data-contact='positive']").classList.toggle("is-flipped", mechanism.brushes.positive === 1);
     $("[data-contact='negative']").classList.toggle("is-flipped", mechanism.brushes.negative === 1);
+    const required = mechanism.commutatorPhase === 0
+      ? { positive: 1, negative: 0 }
+      : { positive: 0, negative: 1 };
     $("#positive-position").textContent = `Segment ${mechanism.brushes.positive ? "B" : "A"}`;
     $("#negative-position").textContent = `Segment ${mechanism.brushes.negative ? "B" : "A"}`;
-    $("#circuit-feedback").className = `circuit-feedback${connected ? " is-good" : mechanism.feedback === "incorrect" ? " is-error" : ""}`;
-    if (mechanism.active) {
-      $("#circuit-feedback").textContent = "Current flowing. The rotor is turning and the sluice is open.";
-    } else if (connected) {
-      $("#circuit-feedback").textContent = "Contacts aligned. The circuit is ready for a current test.";
+    $("#positive-target").textContent = `POSITIVE · TARGET ${required.positive ? "B" : "A"}`;
+    $("#negative-target").textContent = `NEGATIVE · TARGET ${required.negative ? "B" : "A"}`;
+    const feedback = $("#circuit-feedback");
+    feedback.className = `circuit-feedback${mechanism.currentOn || connected ? " is-good" : mechanism.feedback === "incorrect" || mechanism.active ? " is-error" : ""}`;
+    if (mechanism.currentOn) {
+      feedback.textContent = mechanism.phaseTransitionUntil > game.worldTime
+        ? "Current steady. Flip both contacts before the rotor reversal ends."
+        : "Direct current is steady. Watch for the rotor reversal.";
+    } else if (mechanism.active) {
+      feedback.textContent = "Current interrupted. Realign the brushes and test the current to restore flow.";
+    } else if (connected || oldPhaseConnected) {
+      feedback.textContent = "Brushes aligned. Test the current to start the rotor.";
     } else {
-      $("#circuit-feedback").textContent = "Connection mismatch: flip one brush so the contacts meet opposite segments.";
+      feedback.textContent = "Connection mismatch: set the positive and negative brushes to the marked segments.";
     }
+    const readout = $(".electrical-readout");
+    readout.classList.toggle("is-live", mechanism.currentOn);
+    readout.classList.toggle("is-error", mechanism.active && !mechanism.currentOn);
+    $("#current-status").textContent = mechanism.currentOn ? "STEADY · ON" : mechanism.active ? "INTERRUPTED" : "NOT CONNECTED";
+    const remaining = mechanism.active && mechanism.nextPhaseAt
+      ? Math.max(0, mechanism.nextPhaseAt - game.worldTime) : null;
+    const timing = $(".rotor-timing");
+    const timingLabel = $("#rotor-countdown");
+    timing.classList.toggle("is-warning", remaining !== null && (remaining <= 2 || mechanism.phaseTransitionUntil > game.worldTime));
+    if (mechanism.phaseTransitionUntil > game.worldTime) timingLabel.textContent = "FLIP NOW";
+    else timingLabel.textContent = remaining === null ? "--" : `${remaining.toFixed(1)} s`;
+    const progress = remaining === null ? 0 : (1 - remaining / mechanism.phasePeriod) * 100;
+    $("#rotor-timing-fill").style.width = `${clamp(progress, 0, 100)}%`;
+    $(".synchronized-flip").hidden = !mechanism.active || mechanism.phaseTransitionUntil <= game.worldTime;
+    $(".circuit-check").hidden = mechanism.currentOn;
+    $(".circuit-check span").textContent = mechanism.active ? "Restore direct current" : "Test the current";
+    $(".circuit-close").hidden = !mechanism.active;
     updateWaterDisplay(mechanism);
+  }
+
+  function brushesMatchPhase(mechanism, phase) {
+    const required = phase === 0 ? { positive: 1, negative: 0 } : { positive: 0, negative: 1 };
+    return mechanism.brushes.positive === required.positive && mechanism.brushes.negative === required.negative;
   }
 
   function updateWaterDisplay(mechanism) {
@@ -884,8 +926,8 @@
   function updateWater(dt) {
     game.mechanisms.forEach((mechanism) => {
       const wasOverflowing = mechanism.overflowing;
-      const inflow = mechanism.active ? .1 : .18;
-      const drainRate = mechanism.active ? .32 : .3;
+      const inflow = mechanism.currentOn ? .1 : .24;
+      const drainRate = mechanism.currentOn ? .32 : .28;
       mechanism.waterLevel = clamp(mechanism.waterLevel + (inflow - mechanism.gateOpening * drainRate) * dt, .08, 1.18);
       mechanism.pressure = clamp(.18 + mechanism.waterLevel * .76 + (1 - mechanism.gateOpening) * .32, 0, 1.25);
       mechanism.overflowing = mechanism.waterLevel >= .96;
@@ -895,6 +937,35 @@
       if (game.puzzleMechanism === mechanism) updateWaterDisplay(mechanism);
     });
     game.waterCooldown = Math.max(0, game.waterCooldown - dt);
+  }
+
+  function interruptCurrent(mechanism, reason) {
+    mechanism.currentOn = false;
+    mechanism.waterLevel = clamp(mechanism.waterLevel + .12, .08, 1.18);
+    mechanism.pressure = clamp(mechanism.pressure + .18, 0, 1.25);
+    mechanism.feedback = "incorrect";
+    $("#announcer").textContent = reason;
+  }
+
+  function updateElectrical() {
+    game.mechanisms.forEach((mechanism) => {
+      if (!mechanism.active || !mechanism.currentOn) return;
+      if (game.worldTime >= mechanism.nextPhaseAt) {
+        mechanism.transitionOldPhase = mechanism.commutatorPhase;
+        mechanism.commutatorPhase = 1 - mechanism.commutatorPhase;
+        mechanism.required = mechanism.commutatorPhase === 0
+          ? { positive: 1, negative: 0 }
+          : { positive: 0, negative: 1 };
+        mechanism.phaseTransitionUntil = game.worldTime + 1.6;
+        mechanism.nextPhaseAt = game.worldTime + mechanism.phasePeriod;
+        $("#announcer").textContent = "Rotor reversing. Flip both brush contacts before the timing window closes.";
+      } else if (mechanism.phaseTransitionUntil > 0 && game.worldTime >= mechanism.phaseTransitionUntil) {
+        mechanism.phaseTransitionUntil = 0;
+        if (!brushesMatchPhase(mechanism, mechanism.commutatorPhase)) {
+          interruptCurrent(mechanism, "Rotor reversal missed. Current interrupted and water pressure is rising.");
+        }
+      }
+    });
   }
 
   function waterHazardAt(player) {
@@ -910,7 +981,7 @@
   }
 
   function openPuzzle(mechanism) {
-    if (!mechanism || mechanism.active) return;
+    if (!mechanism) return;
     game.puzzleMechanism = mechanism;
     mechanism.feedback = "";
     $("#mechanism-title").innerHTML = `Bring the ${game.routeIndex === 1 ? "watermill" : "waterwheel"} to life<span>.</span>`;
@@ -923,19 +994,34 @@
 
   function checkCurrent() {
     const mechanism = game.puzzleMechanism;
-    if (!mechanism || mechanism.active) return;
-    const connected = mechanism.brushes.positive === mechanism.required.positive
-      && mechanism.brushes.negative === mechanism.required.negative;
+    if (!mechanism) return;
+    const connected = brushesMatchPhase(mechanism, mechanism.commutatorPhase);
     mechanism.feedback = connected ? "correct" : "incorrect";
     mechanism.feedbackUntil = game.worldTime + 1.5;
     if (connected) {
-      mechanism.active = true;
-      game.score += 1;
-      $("#announcer").textContent = `Correct connection. ${game.score} of 3 commutators powered.`;
-      $(".circuit-check").hidden = true;
-      $(".circuit-close").hidden = false;
+      if (!mechanism.active) {
+        mechanism.active = true;
+        game.score += 1;
+      }
+      mechanism.currentOn = true;
+      mechanism.phaseTransitionUntil = 0;
+      mechanism.nextPhaseAt = game.worldTime + mechanism.phasePeriod;
+      $("#announcer").textContent = `Correct connection. ${game.score} of ${game.mechanisms.length} commutators powered.`;
     } else {
-      $("#announcer").textContent = "Incorrect connection. Flip a brush contact and try again.";
+      interruptCurrent(mechanism, "Incorrect switching interrupted current and increased water pressure.");
+    }
+    updatePuzzlePanel();
+    updateHud();
+  }
+
+  function flipBrushesTogether() {
+    const mechanism = game.puzzleMechanism;
+    if (!mechanism || !mechanism.active || mechanism.phaseTransitionUntil <= game.worldTime) return;
+    mechanism.brushes.positive = 1 - mechanism.brushes.positive;
+    mechanism.brushes.negative = 1 - mechanism.brushes.negative;
+    mechanism.feedback = "";
+    if (brushesMatchPhase(mechanism, mechanism.commutatorPhase)) {
+      mechanism.currentOn = true;
     }
     updatePuzzlePanel();
     updateHud();
@@ -946,7 +1032,7 @@
     const player = game.player;
     if (!player.grounded) return;
     const mechanism = game.mechanisms
-      .filter((item) => !item.active && Math.abs(item.x - player.x) < 80 && Math.abs(item.y - (player.y + player.height)) < 18)
+      .filter((item) => Math.abs(item.x - player.x) < 80 && Math.abs(item.y - (player.y + player.height)) < 18)
       .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))[0];
     if (!mechanism) return;
     player.facing = mechanism.x >= player.x ? 1 : -1;
@@ -961,6 +1047,7 @@
 
   function update(dt) {
     if (game.state !== "playing") return;
+    updateElectrical();
     updateWater(dt);
     const player = game.player;
     const right = game.keys.has("ArrowRight") || game.keys.has("d") || game.touchDirection === 1;
@@ -986,7 +1073,8 @@
     }
 
     const previousX = player.x;
-    const finishBoundary = game.score === game.mechanisms.length
+    const allCurrentSteady = game.mechanisms.every((mechanism) => mechanism.currentOn);
+    const finishBoundary = allCurrentSteady
       ? game.route.worldLength - player.width / 2
       : game.route.worldLength - 105;
     player.x = clamp(player.x + player.velocityX * dt, player.width / 2, finishBoundary);
@@ -1047,7 +1135,7 @@
     game.roadOffset = game.cameraX;
     updateHud();
 
-    if (player.x >= game.route.worldLength - 35 && game.score === game.mechanisms.length) showResult(true);
+    if (player.x >= game.route.worldLength - 35 && allCurrentSteady) showResult(true);
   }
 
   function drawGame(timestamp) {
@@ -1060,8 +1148,10 @@
     game.lastTime = timestamp;
     if (game.state === "playing") update(dt);
     else {
+      updateElectrical();
       updateWater(dt);
       updateHud();
+      updatePuzzlePanel();
     }
     drawBackground(dt);
     drawPlatforms(game.cameraX);
@@ -1079,9 +1169,16 @@
     const brushButton = event.target.closest("[data-brush]");
     if (brushButton && game.puzzleMechanism) {
       const contact = brushButton.dataset.brush;
-      game.puzzleMechanism.brushes[contact] = 1 - game.puzzleMechanism.brushes[contact];
-      game.puzzleMechanism.feedback = "";
+      const mechanism = game.puzzleMechanism;
+      mechanism.brushes[contact] = 1 - mechanism.brushes[contact];
+      mechanism.feedback = "";
+      const connected = brushesMatchPhase(mechanism, mechanism.commutatorPhase);
+      const inTimingWindow = mechanism.phaseTransitionUntil > game.worldTime;
+      if (mechanism.active && mechanism.currentOn && !connected && !inTimingWindow) {
+        interruptCurrent(mechanism, "Incorrect switching interrupted current and increased water pressure.");
+      }
       updatePuzzlePanel();
+      updateHud();
       return;
     }
     const actionButton = event.target.closest("[data-action]");
