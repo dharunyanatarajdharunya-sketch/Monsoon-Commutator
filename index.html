@@ -78,10 +78,10 @@
           </div>
           <p class="screen-copy">Take a breath, tuck your scarf in, and keep an eye on the road.</p>
           <div class="instruction-grid">
-            <article class="instruction-card"><span class="instruction-icon">↔</span><div><h3>Find your line</h3><p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to weave around the road. On a phone, use the arrows.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon star-icon">✦</span><div><h3>Pick up the good stuff</h3><p>Collect glowing stars along the way for a little extra score.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon">☂</span><div><h3>Watch the puddles</h3><p>Three bumps and the ride is over. Make it to the end of your route to get home.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon">Ⅱ</span><div><h3>Take a breather</h3><p>Press <kbd>Space</kbd> or the pause button whenever you need a moment.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">↔</span><div><h3>Walk the paddy path</h3><p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move. Your boots stay on the path.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon star-icon">↟</span><div><h3>Hop over trouble</h3><p>Press <kbd>↑</kbd>, <kbd>W</kbd> or <kbd>Space</kbd> to jump over rocks and puddles.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">⚡</span><div><h3>Bring the gates to life</h3><p>Stand near each commutator and press <kbd>E</kbd> to power it. All three open the way home.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">Ⅱ</span><div><h3>Take a breather</h3><p>Press <kbd>Space</kbd> while grounded or use the pause button to rest between jumps.</p></div></article>
           </div>
           <button class="button button-primary instruction-cta" data-action="levels"><span>Sounds good — choose a route</span><span class="button-arrow">→</span></button>
         </section>
@@ -90,15 +90,15 @@
           <div class="game-hud">
             <div class="hud-route"><span class="hud-pin">●</span><div><span class="hud-label">ON YOUR WAY</span><strong id="hud-route-name">CITY DRIZZLE</strong></div></div>
             <div class="hud-progress"><div class="progress-label"><span>HOME IS THIS WAY</span><strong><span id="hud-distance">0</span><span class="hud-divider"> / </span><span id="hud-target">600</span> m</strong></div><div class="progress-track"><span id="progress-fill"></span></div></div>
-            <div class="hud-score"><span class="hud-label">GOOD FINDS</span><strong>✦ <span id="hud-score">0000</span></strong></div>
+            <div class="hud-score"><span class="hud-label">COMMUTATORS</span><strong>⚡ <span id="hud-switches">0 / 3</span></strong></div>
             <div class="hud-hearts" id="hud-hearts" aria-label="3 bumps remaining">♥ ♥ ♥</div>
             <button class="pause-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
           </div>
-          <canvas id="game-canvas" width="960" height="600" aria-label="Scooter driving game. Use left and right arrow keys to avoid obstacles and collect stars."></canvas>
+          <canvas id="game-canvas" width="960" height="600" aria-label="Side-scrolling paddy path game. Move with arrows or A and D, jump with up, W, or Space, and activate nearby commutators with E."></canvas>
           <div class="game-controls" aria-label="Touch controls">
-            <button class="control-button" data-steer="left" aria-label="Steer left">←</button>
-            <span>KEEP ROLLING</span>
-            <button class="control-button" data-steer="right" aria-label="Steer right">→</button>
+            <div class="control-group"><button class="control-button" data-input="left" aria-label="Move left">←</button><button class="control-button" data-input="right" aria-label="Move right">→</button></div>
+            <span>WALK · JUMP · POWER</span>
+            <div class="control-group"><button class="control-button control-action" data-input="jump" aria-label="Jump">↟</button><button class="control-button control-action" data-input="interact" aria-label="Activate commutator">⚡</button></div>
           </div>
           <div class="game-message" id="game-message" hidden>
             <div class="message-card">

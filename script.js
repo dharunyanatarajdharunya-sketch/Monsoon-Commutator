@@ -14,10 +14,13 @@
     state: "menu",
     route: routes[0],
     routeIndex: 0,
-    player: { x: 480, y: 465, width: 38, height: 59, invulnerable: 0 },
+    player: { x: 80, y: 0, width: 34, height: 58, velocityY: 0, grounded: true, facing: 1, walkTime: 0, interactTime: 0, invulnerable: 0 },
     hazards: [],
     stars: [],
+    switches: [],
     rain: [],
+    cameraX: 0,
+    worldLength: 0,
     distance: 0,
     score: 0,
     bumps: 3,
@@ -29,8 +32,11 @@
     keys: new Set(),
     touchDirection: 0,
     shake: 0,
+    jumpRequested: false,
+    interactRequested: false,
   };
 
+  const GROUND_Y = 486;
   const $ = (selector) => document.querySelector(selector);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const random = (min, max) => min + Math.random() * (max - min);
@@ -51,10 +57,23 @@
   function startRoute(index) {
     game.routeIndex = clamp(index, 0, routes.length - 1);
     game.route = routes[game.routeIndex];
-    game.player.x = canvas.width / 2;
+    game.worldLength = game.route.distance * 3.2;
+    game.cameraX = 0;
+    game.player.x = 80;
+    game.player.y = GROUND_Y - game.player.height;
+    game.player.velocityY = 0;
+    game.player.grounded = true;
+    game.player.walkTime = 0;
+    game.player.interactTime = 0;
     game.player.invulnerable = 0;
     game.hazards = [];
     game.stars = [];
+    game.switches = [0.24, 0.51, 0.76].map((progress, switchIndex) => ({
+      x: game.worldLength * progress,
+      activated: false,
+      gateX: game.worldLength * progress + 110,
+      index: switchIndex,
+    }));
     game.distance = 0;
     game.score = 0;
     game.bumps = 3;
@@ -63,6 +82,9 @@
     game.roadOffset = 0;
     game.worldTime = 0;
     game.shake = 0;
+    game.jumpRequested = false;
+    game.interactRequested = false;
+    buildLevel();
     updateHud();
     $("#hud-route-name").textContent = game.route.name;
     $("#hud-target").textContent = game.route.distance;
@@ -76,14 +98,15 @@
     $("#hud-hearts").textContent = `${"♥ ".repeat(game.bumps)}${"♡ ".repeat(3 - game.bumps)}`.trim();
     $("#hud-hearts").setAttribute("aria-label", `${game.bumps} bumps remaining`);
     $("#progress-fill").style.width = `${Math.min(100, (travelled / game.route.distance) * 100)}%`;
+    $("#hud-switches").textContent = `${game.switches.filter((mechanism) => mechanism.activated).length} / ${game.switches.length}`;
   }
 
   function showResult(won) {
     $("#message-eyebrow").textContent = won ? "MADE IT HOME" : "A LITTLE DETOUR";
     $("#message-title").innerHTML = won ? "Home, sweet home<span>.</span>" : "The road got bumpy<span>.</span>";
     $("#message-copy").textContent = won
-      ? `You made it through ${game.route.name.toLowerCase()} with ${game.score} good finds. Put the kettle on.`
-      : `You made it ${Math.floor(game.distance)} metres with ${game.score} good finds. Fancy another try?`;
+      ? `You powered all three commutators and made it through ${game.route.name.toLowerCase()}. Your score: ${game.score}.`
+      : `You reached ${Math.floor(game.distance)} metres and found ${game.score} good things. Fancy another try?`;
     $("[data-action='resume']").hidden = true;
     setState(won ? "complete" : "gameover");
     $("#announcer").textContent = won ? "Route complete. You made it home." : "Ride over. You ran out of bumps.";
