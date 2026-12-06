@@ -60,17 +60,19 @@
             </button>
             <button class="level-card is-locked" data-level="1" disabled>
               <span class="level-number">ROUTE 02</span><span class="level-icon">⚡</span>
-              <strong>Watermill Path</strong><span class="level-description">Step lively over the old sluice channels.</span>
+              <strong>The Split Current</strong><span class="level-description">Balance two lanes and keep both rotors in time.</span>
               <span class="level-unlock-note" id="level-2-lock">Complete Route 01 to unlock</span>
               <span class="level-meta"><span>STEADY</span><span>900 m&nbsp; →</span></span>
             </button>
-            <button class="level-card" data-level="2">
+            <button class="level-card is-locked" data-level="2" disabled>
               <span class="level-number">ROUTE 03</span><span class="level-icon">山</span>
-              <strong>Cloudstep Ridge</strong><span class="level-description">A higher climb beneath the monsoon clouds.</span>
+              <strong>The Monsoon Overflow</strong><span class="level-description">Three currents, slippery bridges, and a storm boss.</span>
+              <span class="level-unlock-note" id="level-3-lock">Complete Route 02 to unlock</span>
+              <span class="level-unlock-note" id="level-3-lock">Complete Route 02 to unlock</span>
               <span class="level-meta"><span>SPICY</span><span>1200 m&nbsp; →</span></span>
             </button>
           </div>
-          <div class="levels-footer"><span>← → or A / D to walk</span><span>↑ / W / SPACE to jump</span><span>E / ENTER to turn each commutator</span></div>
+          <div class="levels-footer"><span>← → or A / D to walk</span><span>↑ / W / SPACE to jump</span><span>Q to change lanes · E to interact</span></div>
         </section>
 
         <section class="screen screen-instructions" data-screen="instructions" hidden aria-labelledby="instructions-title">
@@ -82,7 +84,7 @@
           <div class="instruction-grid">
             <article class="instruction-card"><span class="instruction-icon">↔</span><div><h3>Walk the terraces</h3><p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move. On a phone, hold the arrows.</p></div></article>
             <article class="instruction-card"><span class="instruction-icon star-icon">↥</span><div><h3>Jump the gaps</h3><p>Press <kbd>↑</kbd>, <kbd>W</kbd>, or <kbd>Space</kbd> to jump onto ledges and over rocks.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon">⚡</span><div><h3>Keep the current steady</h3><p>Press <kbd>E</kbd> by a commutator. Align the brushes, test the current, and flip both together when the rotor cue appears.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">⚡</span><div><h3>Keep the current steady</h3><p>Press <kbd>E</kbd> by a commutator. Align the brushes, test the current, and flip both together when the rotor cue appears. Press <kbd>Q</kbd> to change lanes on later routes.</p></div></article>
             <article class="instruction-card"><span class="instruction-icon">Ⅱ</span><div><h3>Take a breather</h3><p>Press <kbd>Esc</kbd> or use the pause button whenever you need a moment.</p></div></article>
           </div>
           <button class="button button-primary instruction-cta" data-action="levels"><span>Sounds good — choose a route</span><span class="button-arrow">→</span></button>
@@ -91,9 +93,11 @@
         <section class="screen screen-game" data-screen="game" hidden aria-label="Gameplay">
           <div class="game-hud">
             <div class="hud-route"><span class="hud-pin">●</span><div><span class="hud-label">ON THE TRAIL</span><strong id="hud-route-name">LOWER VALLEY</strong></div></div>
+            <div class="hud-lane" id="hud-lane">LANE 1 / 1</div>
             <div class="hud-progress"><div class="progress-label"><span>TRAIL PROGRESS</span><strong><span id="hud-distance">0</span><span class="hud-divider"> / </span><span id="hud-target">600</span> m</strong></div><div class="progress-track"><span id="progress-fill"></span></div></div>
             <div class="hud-score"><span class="hud-label">DIRECT CURRENT</span><strong>⚡ <span id="hud-score">0/1 ON</span></strong></div>
             <div class="hud-water"><span class="hud-label">WATER PRESSURE</span><strong>◉ <span id="hud-water">LOW</span></strong></div>
+            <div class="hud-health"><span class="hud-label">HEALTH</span><strong id="hud-hearts" aria-label="3 hearts">♥ ♥ ♥</strong></div>
             <button class="pause-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
           </div>
           <canvas id="game-canvas" width="960" height="600" aria-label="Platform game in a terraced paddy. Walk with left and right arrows, jump with up or space, and press E near a commutator."></canvas>
@@ -101,6 +105,11 @@
             <div class="objective-heading"><span>FINAL OBJECTIVE</span><strong>TIME BONUS <b id="objective-clock">1:30</b></strong></div>
             <p id="objective-copy">Restore the commutator, synchronize the rotor, and keep the channel clear.</p>
             <div class="objective-progress"><span id="objective-progress-fill"></span></div>
+          </aside>
+          <aside class="boss-hud" id="boss-hud" hidden aria-label="The Monsoon Breaker boss">
+            <div><span>THE MONSOON BREAKER</span><strong id="boss-countdown">1:50</strong></div>
+            <div class="boss-health-track"><span id="boss-health-fill"></span></div>
+            <p id="boss-warning">Restore all three currents to weaken the Breaker.</p>
           </aside>
           <aside class="tutorial-card" id="tutorial-card" aria-label="Step-by-step tutorial">
             <div class="tutorial-topline"><span id="tutorial-step-label">GUIDE 1 / 7</span><button data-action="skip-tutorial">Skip guide</button></div>
@@ -111,6 +120,7 @@
           <div class="game-controls" aria-label="Touch controls">
             <button class="control-button" data-steer="left" aria-label="Move left">←</button>
             <button class="control-button" data-control="jump" aria-label="Jump">↑</button>
+            <button class="control-button control-lane" data-control="lane" aria-label="Change lane">⇵</button>
             <button class="control-button control-interact" data-control="interact" aria-label="Interact">⚡</button>
             <span>EXPLORE THE TERRACES</span>
             <button class="control-button" data-steer="right" aria-label="Move right">→</button>

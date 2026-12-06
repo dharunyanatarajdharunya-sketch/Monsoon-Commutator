@@ -147,6 +147,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .hud-route > div, .hud-score { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
 .hud-label, .progress-label { color: #91a4b1; font-size: 8px; }
 .hud-route strong { overflow: hidden; color: #edf2f2; font: 500 12px var(--mono); letter-spacing: .05em; text-overflow: ellipsis; white-space: nowrap; }
+.hud-lane { color: #c3d6c9; font: 7px var(--mono); white-space: nowrap; }
 .hud-progress { flex: 1; min-width: 80px; }
 .progress-label { display: flex; justify-content: space-between; margin-bottom: 7px; }
 .progress-label strong { color: #eaf0ef; font: 10px var(--mono); }
@@ -156,6 +157,8 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .hud-score, .hud-water { min-width: 80px; display: flex; flex-direction: column; gap: 4px; }
 .hud-score strong { color: var(--gold); font: 12px var(--mono); }
 .hud-water strong { color: #a4e2ca; font: 11px var(--mono); }
+.hud-health { min-width: 48px; display: flex; flex-direction: column; gap: 4px; }
+.hud-health strong { color: #e89a8d; font: 11px var(--mono); letter-spacing: -.08em; }
 .pause-button { width: 34px; height: 34px; border: 1px solid rgba(214, 230, 233, .22); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
 .pause-button:hover { border-color: var(--mint); color: var(--mint); }
 #game-canvas { display: block; width: 100%; height: 590px; background: #526a6b; }
@@ -178,6 +181,12 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .objective-banner p { margin: 7px 0 8px; color: #d3ded7; font-size: 9px; line-height: 1.45; }
 .objective-progress { height: 3px; overflow: hidden; border-radius: 3px; background: rgba(213, 230, 219, .15); }
 .objective-progress span { display: block; width: 0; height: 100%; background: var(--mint); transition: width .2s linear; }
+.boss-hud { position: absolute; z-index: 4; top: 84px; left: 18px; width: min(270px, calc(100% - 36px)); padding: 12px 14px; border: 1px solid rgba(236, 155, 141, .43); border-radius: 6px; background: rgba(37, 27, 35, .92); box-shadow: 0 8px 26px rgba(11, 20, 28, .34); }
+.boss-hud > div:first-child { display: flex; justify-content: space-between; gap: 9px; color: #f0c5a4; font: 7px var(--mono); letter-spacing: .07em; }
+.boss-hud > div:first-child strong { color: #f1dfb3; font-size: 9px; }
+.boss-health-track { height: 5px; margin-top: 8px; overflow: hidden; border-radius: 4px; background: rgba(235, 219, 218, .16); }
+.boss-health-track span { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #ed8d7a, #edc17a); transition: width .2s ease; }
+.boss-hud p { margin: 7px 0 0; color: #d3bfc0; font-size: 9px; line-height: 1.4; }
 .control-button { width: 52px; height: 46px; border: 1px solid rgba(229, 241, 238, .43); border-radius: 8px; background: rgba(20, 35, 51, .65); color: white; font-size: 23px; touch-action: none; }
 .control-button:active { background: rgba(164, 226, 202, .35); }
 .game-message { position: absolute; z-index: 5; inset: 71px 0 0; display: grid; place-items: center; padding: 20px; background: rgba(10, 19, 30, .65); backdrop-filter: blur(5px); }
@@ -301,6 +310,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .game-hud { gap: 13px; padding: 0 16px; }
   .hud-route { min-width: 125px; }
   .hud-water { min-width: 65px; }
+  .hud-health { min-width: 43px; }
   #game-canvas { height: 560px; }
 }
 
@@ -339,6 +349,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .instruction-cta { width: 100%; min-width: 0; margin-top: 15px; font-size: 11px; }
   .game-hud { height: 72px; gap: 4px; padding: 0 7px; }
   .hud-route { min-width: 70px; gap: 5px; }
+  .hud-lane { display: none; }
   .hud-label, .progress-label { font-size: 6px; }
   .hud-route strong { font-size: 9px; }
   .hud-progress { min-width: 50px; }
@@ -346,6 +357,8 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .hud-score { min-width: 42px; }
   .hud-score strong { font-size: 9px; }
   .hud-water { min-width: 40px; }
+  .hud-health { min-width: 32px; }
+  .hud-health strong { font-size: 8px; }
   .hud-water .hud-label, .hud-score .hud-label { font-size: 5px; letter-spacing: 0; }
   .hud-water strong { font-size: 7px; }
   .pause-button { flex: 0 0 25px; width: 25px; height: 25px; }
