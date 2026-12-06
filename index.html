@@ -27,7 +27,7 @@
             <div class="city city-back"></div>
             <div class="city city-front"></div>
             <div class="road-art"><span></span><span></span><span></span></div>
-            <div class="art-scooter"><span class="scooter-head"></span><span class="scooter-body"></span><span class="scooter-wheel wheel-left"></span><span class="scooter-wheel wheel-right"></span></div>
+            <div class="art-player"><span class="menu-player-head"></span><span class="menu-player-body"></span><span class="menu-player-arm"></span><span class="menu-player-leg menu-leg-left"></span><span class="menu-player-leg menu-leg-right"></span></div>
             <span class="art-star star-one">✦</span>
             <span class="art-star star-two">✦</span>
             <span class="art-rain rain-one"></span><span class="art-rain rain-two"></span><span class="art-rain rain-three"></span>
@@ -50,25 +50,25 @@
             <button class="back-button" data-action="home" aria-label="Back to home">←</button>
             <div><p class="eyebrow">PICK A LITTLE ADVENTURE</p><h2 id="levels-title">Choose your route<span>.</span></h2></div>
           </div>
-          <p class="screen-copy">Every route has its own rhythm. You can always come back for another ride.</p>
+          <p class="screen-copy">Climb the terraces, find each commutator, and bring the old irrigation line back to life.</p>
           <div class="level-grid">
             <button class="level-card" data-level="0">
-              <span class="level-number">ROUTE 01</span><span class="level-icon">☂</span>
-              <strong>City Drizzle</strong><span class="level-description">The neighborhood loop. Easy does it.</span>
+              <span class="level-number">ROUTE 01</span><span class="level-icon">〰</span>
+              <strong>Lower Valley</strong><span class="level-description">A gentle trail through the rice terraces.</span>
               <span class="level-meta"><span>CHILL</span><span>600 m&nbsp; →</span></span>
             </button>
             <button class="level-card" data-level="1">
-              <span class="level-number">ROUTE 02</span><span class="level-icon">☁</span>
-              <strong>Market Rush</strong><span class="level-description">Busy streets, one last stop to make.</span>
+              <span class="level-number">ROUTE 02</span><span class="level-icon">⚡</span>
+              <strong>Watermill Path</strong><span class="level-description">Step lively over the old sluice channels.</span>
               <span class="level-meta"><span>STEADY</span><span>900 m&nbsp; →</span></span>
             </button>
             <button class="level-card" data-level="2">
-              <span class="level-number">ROUTE 03</span><span class="level-icon">✳</span>
-              <strong>Hilltop Home</strong><span class="level-description">A long way up. Worth the view.</span>
+              <span class="level-number">ROUTE 03</span><span class="level-icon">山</span>
+              <strong>Cloudstep Ridge</strong><span class="level-description">A higher climb beneath the monsoon clouds.</span>
               <span class="level-meta"><span>SPICY</span><span>1200 m&nbsp; →</span></span>
             </button>
           </div>
-          <div class="levels-footer"><span>← → or A / D to steer</span><span>SPACE to pause</span><span>COLLECT THE GLOWING STARS ✦</span></div>
+          <div class="levels-footer"><span>← → or A / D to walk</span><span>↑ / W / SPACE to jump</span><span>E / ENTER to turn each commutator</span></div>
         </section>
 
         <section class="screen screen-instructions" data-screen="instructions" hidden aria-labelledby="instructions-title">
@@ -76,29 +76,30 @@
             <button class="back-button" data-action="home" aria-label="Back to home">←</button>
             <div><p class="eyebrow">A NOTE BEFORE YOU GO</p><h2 id="instructions-title">The short version<span>.</span></h2></div>
           </div>
-          <p class="screen-copy">Take a breath, tuck your scarf in, and keep an eye on the road.</p>
+          <p class="screen-copy">Restore the hillside waterway, one little mechanism at a time.</p>
           <div class="instruction-grid">
-            <article class="instruction-card"><span class="instruction-icon">↔</span><div><h3>Walk the paddy path</h3><p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move. Your boots stay on the path.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon star-icon">↟</span><div><h3>Hop over trouble</h3><p>Press <kbd>↑</kbd>, <kbd>W</kbd> or <kbd>Space</kbd> to jump over rocks and puddles.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon">⚡</span><div><h3>Bring the gates to life</h3><p>Stand near each commutator and press <kbd>E</kbd> to power it. All three open the way home.</p></div></article>
-            <article class="instruction-card"><span class="instruction-icon">Ⅱ</span><div><h3>Take a breather</h3><p>Press <kbd>Space</kbd> while grounded or use the pause button to rest between jumps.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">↔</span><div><h3>Walk the terraces</h3><p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move. On a phone, hold the arrows.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon star-icon">↥</span><div><h3>Jump the gaps</h3><p>Press <kbd>↑</kbd>, <kbd>W</kbd>, or <kbd>Space</kbd> to jump onto ledges and over rocks.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">⚡</span><div><h3>Turn the commutators</h3><p>Stand beside a copper wheel and press <kbd>E</kbd> or <kbd>Enter</kbd> to power it up.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">Ⅱ</span><div><h3>Take a breather</h3><p>Press <kbd>Esc</kbd> or use the pause button whenever you need a moment.</p></div></article>
           </div>
           <button class="button button-primary instruction-cta" data-action="levels"><span>Sounds good — choose a route</span><span class="button-arrow">→</span></button>
         </section>
 
         <section class="screen screen-game" data-screen="game" hidden aria-label="Gameplay">
           <div class="game-hud">
-            <div class="hud-route"><span class="hud-pin">●</span><div><span class="hud-label">ON YOUR WAY</span><strong id="hud-route-name">CITY DRIZZLE</strong></div></div>
-            <div class="hud-progress"><div class="progress-label"><span>HOME IS THIS WAY</span><strong><span id="hud-distance">0</span><span class="hud-divider"> / </span><span id="hud-target">600</span> m</strong></div><div class="progress-track"><span id="progress-fill"></span></div></div>
-            <div class="hud-score"><span class="hud-label">COMMUTATORS</span><strong>⚡ <span id="hud-switches">0 / 3</span></strong></div>
-            <div class="hud-hearts" id="hud-hearts" aria-label="3 bumps remaining">♥ ♥ ♥</div>
+            <div class="hud-route"><span class="hud-pin">●</span><div><span class="hud-label">ON THE TRAIL</span><strong id="hud-route-name">LOWER VALLEY</strong></div></div>
+            <div class="hud-progress"><div class="progress-label"><span>TRAIL PROGRESS</span><strong><span id="hud-distance">0</span><span class="hud-divider"> / </span><span id="hud-target">600</span> m</strong></div><div class="progress-track"><span id="progress-fill"></span></div></div>
+            <div class="hud-score"><span class="hud-label">POWER RESTORED</span><strong>⚡ <span id="hud-score">0 / 3</span></strong></div>
             <button class="pause-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
           </div>
-          <canvas id="game-canvas" width="960" height="600" aria-label="Side-scrolling paddy path game. Move with arrows or A and D, jump with up, W, or Space, and activate nearby commutators with E."></canvas>
+          <canvas id="game-canvas" width="960" height="600" aria-label="Platform game in a terraced paddy. Walk with left and right arrows, jump with up or space, and press E near a commutator."></canvas>
           <div class="game-controls" aria-label="Touch controls">
-            <div class="control-group"><button class="control-button" data-input="left" aria-label="Move left">←</button><button class="control-button" data-input="right" aria-label="Move right">→</button></div>
-            <span>WALK · JUMP · POWER</span>
-            <div class="control-group"><button class="control-button control-action" data-input="jump" aria-label="Jump">↟</button><button class="control-button control-action" data-input="interact" aria-label="Activate commutator">⚡</button></div>
+            <button class="control-button" data-steer="left" aria-label="Move left">←</button>
+            <button class="control-button" data-control="jump" aria-label="Jump">↑</button>
+            <button class="control-button control-interact" data-control="interact" aria-label="Interact">⚡</button>
+            <span>EXPLORE THE TERRACES</span>
+            <button class="control-button" data-steer="right" aria-label="Move right">→</button>
           </div>
           <div class="game-message" id="game-message" hidden>
             <div class="message-card">
