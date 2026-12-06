@@ -7,9 +7,9 @@
   const message = document.querySelector("#game-message");
   const mechanismPanel = document.querySelector("#mechanism-panel");
   const routes = [
-    { name: "LOWER VALLEY", distance: 600, worldLength: 1750, speed: 220 },
-    { name: "WATERMILL PATH", distance: 900, worldLength: 2250, speed: 235 },
-    { name: "CLOUDSTEP RIDGE", distance: 1200, worldLength: 2750, speed: 250 },
+    { name: "THE FIRST CURRENT", distance: 600, worldLength: 1650, speed: 220, mechanismCount: 1 },
+    { name: "WATERMILL PATH", distance: 900, worldLength: 2250, speed: 235, mechanismCount: 3 },
+    { name: "CLOUDSTEP RIDGE", distance: 1200, worldLength: 2750, speed: 250, mechanismCount: 3 },
   ];
   const game = {
     state: "menu",
@@ -18,6 +18,7 @@
     player: { x: 70, y: 448, width: 32, height: 52, velocityY: 0, grounded: false, facing: 1, walkTime: 0, interactionTime: 0 },
     platforms: [],
     obstacles: [],
+    conveyor: null,
     mechanisms: [],
     rain: [],
     distance: 0,
@@ -60,17 +61,28 @@
     game.routeIndex = clamp(index, 0, routes.length - 1);
     game.route = routes[game.routeIndex];
     game.player = { x: 70, y: 448, width: 32, height: 52, velocityY: 0, grounded: false, facing: 1, walkTime: 0, interactionTime: 0 };
-    game.platforms = [
-      { x: game.route.worldLength * .19, width: 170, y: 418 },
-      { x: game.route.worldLength * .43, width: 190, y: 385 },
-      { x: game.route.worldLength * .68, width: 180, y: 420 },
-    ];
-    game.obstacles = [
-      { x: game.route.worldLength * .37, y: 464, width: 48, height: 36 },
-      { x: game.route.worldLength * .64, y: 454, width: 58, height: 46 },
-      { x: game.route.worldLength * .88, y: 466, width: 45, height: 34 },
-    ];
-    game.mechanisms = [.27, .56, .8].map((fraction, index) => ({
+    game.platforms = game.routeIndex === 0
+      ? [
+        { x: game.route.worldLength * .18, width: 190, y: 425 },
+        { x: game.route.worldLength * .69, width: 210, y: 420 },
+      ]
+      : [
+        { x: game.route.worldLength * .19, width: 170, y: 418 },
+        { x: game.route.worldLength * .43, width: 190, y: 385 },
+        { x: game.route.worldLength * .68, width: 180, y: 420 },
+      ];
+    game.obstacles = game.routeIndex === 0
+      ? [{ x: game.route.worldLength * .3, y: 464, width: 42, height: 36 }]
+      : [
+        { x: game.route.worldLength * .37, y: 464, width: 48, height: 36 },
+        { x: game.route.worldLength * .64, y: 454, width: 58, height: 46 },
+        { x: game.route.worldLength * .88, y: 466, width: 45, height: 34 },
+      ];
+    game.conveyor = game.routeIndex === 0
+      ? { x: game.route.worldLength * .42, width: 190, y: 500, speed: 48 }
+      : null;
+    const mechanismFractions = game.routeIndex === 0 ? [.57] : [.27, .56, .8];
+    game.mechanisms = mechanismFractions.map((fraction, index) => ({
       x: game.route.worldLength * fraction,
       y: 500,
       active: false,
@@ -111,11 +123,11 @@
     $("#message-eyebrow").textContent = won ? "THE WATER IS FLOWING" : "A LITTLE PAUSE";
     $("#message-title").innerHTML = won ? "The valley is alive<span>.</span>" : "Take a breather<span>.</span>";
     $("#message-copy").textContent = won
-      ? `You powered all three commutators on ${game.route.name.toLowerCase()}. The terraces are glowing again.`
-      : `You have powered ${game.score} of 3 commutators. Your progress is saved for this ride.`;
+      ? `You powered every commutator on ${game.route.name.toLowerCase()}. The terraces are glowing again.`
+      : `You have powered ${game.score} of ${game.mechanisms.length} commutators. Your progress is saved for this ride.`;
     $("[data-action='resume']").hidden = true;
     setState(won ? "complete" : "gameover");
-    $("#announcer").textContent = won ? "Route complete. All three commutators are active." : "You paused before the route was complete.";
+    $("#announcer").textContent = won ? "Route complete. All commutators are active." : "You paused before the route was complete.";
   }
 
   function pauseGame() {
@@ -579,6 +591,72 @@
     });
   }
 
+  function drawConveyor(cameraX) {
+    if (!game.conveyor) return;
+    const belt = game.conveyor;
+    const x = belt.x - cameraX;
+    if (x + belt.width < 0 || x > canvas.width) return;
+    const y = belt.y;
+    ctx.fillStyle = "#544c3c";
+    roundRect(ctx, x, y - 10, belt.width, 12, 4);
+    ctx.fill();
+    ctx.fillStyle = "#b5925e";
+    ctx.fillRect(x + 5, y - 8, belt.width - 10, 3);
+    ctx.fillStyle = "#756347";
+    ctx.fillRect(x + 8, y + 3, 5, 14);
+    ctx.fillRect(x + belt.width - 13, y + 3, 5, 14);
+    ctx.fillStyle = "#dfc084";
+    ctx.beginPath();
+    ctx.arc(x + 5, y - 4, 5, 0, Math.PI * 2);
+    ctx.arc(x + belt.width - 5, y - 4, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 8, y - 8, belt.width - 16, 5);
+    ctx.clip();
+    const offset = (game.worldTime * 62) % 25;
+    ctx.strokeStyle = "#efdaa2";
+    ctx.lineWidth = 2;
+    for (let mark = -25; mark < belt.width + 25; mark += 25) {
+      ctx.beginPath();
+      ctx.moveTo(x + mark + offset, y - 8);
+      ctx.lineTo(x + mark + offset + 8, y - 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawRouteMarkers(cameraX) {
+    const markers = [
+      { x: 130, label: "START", color: "#a4e2ca" },
+      { x: game.route.worldLength - 48, label: "FINISH", color: "#f0d48f" },
+    ];
+    markers.forEach((marker) => {
+      const x = marker.x - cameraX;
+      if (x < -40 || x > canvas.width + 40) return;
+      ctx.strokeStyle = "#745d43";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, 497);
+      ctx.lineTo(x, 427);
+      ctx.stroke();
+      ctx.fillStyle = marker.color;
+      ctx.beginPath();
+      ctx.moveTo(x + 2, 428);
+      ctx.lineTo(x + 35, 438);
+      ctx.lineTo(x + 2, 448);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(25, 42, 42, .85)";
+      roundRect(ctx, x - 21, 400, marker.label === "FINISH" ? 65 : 56, 20, 4);
+      ctx.fill();
+      ctx.fillStyle = "#f3eee0";
+      ctx.font = "9px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(marker.label, x + (marker.label === "FINISH" ? 11 : 7), 413);
+    });
+  }
+
   function drawRockObstacle(obstacle, cameraX) {
     const x = obstacle.x - cameraX;
     if (x + obstacle.width < -30 || x - obstacle.width > canvas.width + 30) return;
@@ -889,7 +967,10 @@
     const left = game.keys.has("ArrowLeft") || game.keys.has("a") || game.touchDirection === -1;
     const movement = Number(right) - Number(left);
     player.wading = Boolean(waterHazardAt(player));
-    player.velocityX = movement * game.route.speed * (player.wading ? .58 : 1);
+    const conveyorPush = game.conveyor && player.grounded
+      && player.x > game.conveyor.x && player.x < game.conveyor.x + game.conveyor.width
+      ? game.conveyor.speed : 0;
+    player.velocityX = movement * game.route.speed * (player.wading ? .58 : 1) + conveyorPush;
     if (movement !== 0) {
       player.facing = Math.sign(movement);
       player.walkTime += dt;
@@ -985,6 +1066,8 @@
     drawBackground(dt);
     drawPlatforms(game.cameraX);
     drawWaterChannels(game.cameraX);
+    drawConveyor(game.cameraX);
+    drawRouteMarkers(game.cameraX);
     game.obstacles.forEach((obstacle) => drawRockObstacle(obstacle, game.cameraX));
     game.mechanisms.forEach((mechanism) => drawMechanism(mechanism, game.cameraX));
     drawPlayer(game.cameraX);

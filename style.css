@@ -139,9 +139,9 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .game-hud { position: absolute; z-index: 3; top: 0; right: 0; left: 0; height: 71px; display: flex; align-items: center; gap: 25px; padding: 0 28px; background: rgba(15, 27, 42, .94); border-bottom: 1px solid rgba(211, 227, 234, .15); }
 .hud-route { display: flex; align-items: center; gap: 10px; min-width: 173px; }
 .hud-pin { color: var(--mint); font-size: 13px; text-shadow: 0 0 10px rgba(164, 226, 202, .6); }
-.hud-route > div, .hud-score { display: flex; flex-direction: column; gap: 4px; }
+.hud-route > div, .hud-score { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
 .hud-label, .progress-label { color: #91a4b1; font-size: 8px; }
-.hud-route strong { color: #edf2f2; font: 500 12px var(--mono); letter-spacing: .05em; }
+.hud-route strong { overflow: hidden; color: #edf2f2; font: 500 12px var(--mono); letter-spacing: .05em; text-overflow: ellipsis; white-space: nowrap; }
 .hud-progress { flex: 1; min-width: 80px; }
 .progress-label { display: flex; justify-content: space-between; margin-bottom: 7px; }
 .progress-label strong { color: #eaf0ef; font: 10px var(--mono); }
@@ -290,7 +290,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .instruction-card p { font-size: 10px; }
   .instruction-cta { width: 100%; min-width: 0; margin-top: 15px; font-size: 11px; }
   .game-hud { height: 72px; gap: 4px; padding: 0 7px; }
-  .hud-route { min-width: 77px; gap: 5px; }
+  .hud-route { min-width: 70px; gap: 5px; }
   .hud-label, .progress-label { font-size: 6px; }
   .hud-route strong { font-size: 9px; }
   .hud-progress { min-width: 50px; }
