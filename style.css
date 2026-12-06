@@ -148,9 +148,9 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .hud-divider { color: #758b99; }
 .progress-track { height: 4px; overflow: hidden; border-radius: 5px; background: rgba(203, 222, 226, .18); }
 .progress-track > span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--mint); transition: width .2s linear; }
-.hud-score { min-width: 80px; }
+.hud-score, .hud-water { min-width: 80px; display: flex; flex-direction: column; gap: 4px; }
 .hud-score strong { color: var(--gold); font: 12px var(--mono); }
-.hud-hearts { color: #eea89e; white-space: nowrap; letter-spacing: 3px; font-size: 13px; }
+.hud-water strong { color: #a4e2ca; font: 11px var(--mono); }
 .pause-button { width: 34px; height: 34px; border: 1px solid rgba(214, 230, 233, .22); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
 .pause-button:hover { border-color: var(--mint); color: var(--mint); }
 #game-canvas { display: block; width: 100%; height: 590px; background: #526a6b; }
@@ -178,6 +178,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .circuit-diagram { display: block; width: 100%; height: auto; max-height: 155px; overflow: visible; }
 .circuit-wire { fill: none; stroke: #8e7654; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s, filter .2s; }
 .circuit-board.is-live .circuit-wire { stroke: #a4e2ca; filter: drop-shadow(0 0 4px #75e7c2); stroke-dasharray: 8 5; animation: current-flow .7s linear infinite; }
+.circuit-board.is-ready .circuit-wire { stroke: #a4e2ca; filter: drop-shadow(0 0 3px rgba(117, 231, 194, .55)); }
 .circuit-board.is-error .circuit-wire { stroke: #e58b79; filter: drop-shadow(0 0 3px #e58b79); }
 .circuit-terminal { fill: #f0c77e; stroke: #604d39; stroke-width: 3; }
 .rotor-ring { fill: rgba(204, 157, 91, .2); stroke: #cc9d5b; stroke-width: 5; }
@@ -188,6 +189,8 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .circuit-rotor { transform-origin: 180px 71px; animation: rotor-spin 8s linear infinite; }
 .brush-arm, .brush-contact { fill: none; stroke: #9c8057; stroke-width: 5; stroke-linecap: round; }
 .brush-contact { stroke: #f1d599; stroke-width: 7; }
+.brush-contact.is-flipped { transform: rotate(180deg); transform-origin: 180px 71px; }
+.circuit-board.is-ready .brush-contact { stroke: #a4e2ca; }
 .circuit-board.is-error .brush-contact { stroke: #e58b79; }
 .circuit-board.is-live .brush-contact { stroke: #a4e2ca; filter: drop-shadow(0 0 3px #75e7c2); }
 .circuit-motor { fill: #526e60; stroke: #9fc2a6; stroke-width: 2; }
@@ -211,6 +214,16 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .circuit-feedback.is-good { color: #a4e2ca; }
 .circuit-feedback.is-error { color: #eea89e; }
 .circuit-check, .circuit-close { width: 100%; min-width: 0; min-height: 43px; font-size: 12px; }
+.water-control { margin-top: 12px; padding: 11px 12px 9px; border: 1px solid rgba(115, 193, 184, .2); border-radius: 6px; background: rgba(15, 34, 43, .56); }
+.water-control-heading, .water-meter { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #a9bdba; font: 7px var(--mono); letter-spacing: .08em; }
+.water-control-heading strong { color: var(--mint); font-size: 10px; }
+#sluice-control { display: block; width: 100%; height: 18px; margin: 6px 0 3px; accent-color: #9ddfc4; cursor: pointer; }
+.water-meter { color: #90aaa9; font-size: 6px; }
+.water-meter strong, .water-meter b { color: #d7edce; font: 7px var(--mono); }
+.water-level-track { height: 4px; margin-top: 6px; overflow: hidden; border-radius: 5px; background: rgba(213, 230, 219, .13); }
+.water-level-track span { display: block; width: 20%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #73c9b8, #d6db89); transition: width .15s ease, background .15s ease; }
+.water-level-track.is-high span { background: linear-gradient(90deg, #e5bf74, #ec806c); }
+.overflow-warning { margin: 7px 0 0; color: #f0a08a; font: 7px var(--mono); letter-spacing: .04em; animation: warning-pulse .9s ease-in-out infinite alternate; }
 
 .page-footer { padding-top: 16px; color: #708391; font-size: 8px; }
 .footer-heart { color: #d78d87; }
@@ -218,6 +231,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 
 @keyframes rotor-spin { to { transform: rotate(360deg); } }
 @keyframes current-flow { to { stroke-dashoffset: -26; } }
+@keyframes warning-pulse { to { opacity: .58; } }
 
 @media (max-width: 760px) {
   body { padding: 16px 14px 14px; }
@@ -240,6 +254,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .instruction-cta { margin-left: 0; }
   .game-hud { gap: 13px; padding: 0 16px; }
   .hud-route { min-width: 125px; }
+  .hud-water { min-width: 65px; }
   #game-canvas { height: 560px; }
 }
 
@@ -274,16 +289,18 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .instruction-card h3 { font-size: 15px; }
   .instruction-card p { font-size: 10px; }
   .instruction-cta { width: 100%; min-width: 0; margin-top: 15px; font-size: 11px; }
-  .game-hud { height: 72px; gap: 8px; padding: 0 10px; }
-  .hud-route { min-width: 91px; gap: 6px; }
+  .game-hud { height: 72px; gap: 4px; padding: 0 7px; }
+  .hud-route { min-width: 77px; gap: 5px; }
   .hud-label, .progress-label { font-size: 6px; }
   .hud-route strong { font-size: 9px; }
-  .hud-progress { min-width: 63px; }
+  .hud-progress { min-width: 50px; }
   .progress-label strong { font-size: 8px; }
-  .hud-score { min-width: 50px; }
+  .hud-score { min-width: 42px; }
   .hud-score strong { font-size: 9px; }
-  .hud-hearts { font-size: 10px; letter-spacing: 0; }
-  .pause-button { flex: 0 0 29px; width: 29px; height: 29px; }
+  .hud-water { min-width: 40px; }
+  .hud-water .hud-label, .hud-score .hud-label { font-size: 5px; letter-spacing: 0; }
+  .hud-water strong { font-size: 7px; }
+  .pause-button { flex: 0 0 25px; width: 25px; height: 25px; }
   #game-canvas { height: 620px; }
   .game-controls { display: flex; }
   .control-button { flex: 0 0 46px; width: 46px; height: 44px; }

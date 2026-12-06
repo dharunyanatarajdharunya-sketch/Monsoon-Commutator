@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
   const screens = [...document.querySelectorAll("[data-screen]")];
   const message = document.querySelector("#game-message");
+  const mechanismPanel = document.querySelector("#mechanism-panel");
   const routes = [
     { name: "LOWER VALLEY", distance: 600, worldLength: 1750, speed: 220 },
     { name: "WATERMILL PATH", distance: 900, worldLength: 2250, speed: 235 },
@@ -29,11 +30,19 @@
     touchJump: false,
     touchInteract: false,
     cameraX: 0,
+    frameRunning: false,
+    waterCooldown: 0,
   };
 
   const $ = (selector) => document.querySelector(selector);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const random = (min, max) => min + Math.random() * (max - min);
+
+  function startGameLoop() {
+    if (game.frameRunning) return;
+    game.frameRunning = true;
+    requestAnimationFrame(drawGame);
+  }
 
   function setState(nextState) {
     game.state = nextState;
@@ -42,10 +51,9 @@
         : nextState === "instructions" ? "instructions" : "game";
     screens.forEach((screen) => { screen.hidden = screen.dataset.screen !== activeScreen; });
     message.hidden = !["paused", "gameover", "complete"].includes(nextState);
-    if (activeScreen === "game" && nextState === "playing") {
-      requestAnimationFrame(() => drawGame(0));
-    }
-    if (["paused", "gameover", "complete"].includes(nextState)) game.lastTime = 0;
+    mechanismPanel.hidden = nextState !== "puzzle";
+    if (activeScreen === "game" && ["playing", "puzzle"].includes(nextState)) startGameLoop();
+    if (["paused", "gameover", "complete", "puzzle"].includes(nextState)) game.lastTime = 0;
   }
 
   function startRoute(index) {
@@ -67,6 +75,14 @@
       y: 500,
       active: false,
       phase: index * 1.6,
+      brushes: { positive: 0, negative: 0 },
+      required: index % 2 === 0 ? { positive: 1, negative: 0 } : { positive: 0, negative: 1 },
+      feedback: "",
+      feedbackUntil: 0,
+      waterLevel: .2,
+      gateOpening: .35,
+      pressure: .3,
+      overflowing: false,
     }));
     game.distance = 0;
     game.score = 0;
@@ -74,6 +90,7 @@
     game.worldTime = 0;
     game.cameraX = 0;
     game.pendingMechanism = null;
+    game.waterCooldown = 0;
     updateHud();
     $("#hud-route-name").textContent = game.route.name;
     $("#hud-target").textContent = game.route.distance;
@@ -84,6 +101,9 @@
     const travelled = Math.min(game.route.distance, Math.floor(game.player.x / game.route.worldLength * game.route.distance));
     $("#hud-distance").textContent = travelled;
     $("#hud-score").textContent = `${game.score} / ${game.mechanisms.length}`;
+    const pressure = Math.max(0, ...game.mechanisms.map((mechanism) => mechanism.pressure));
+    const overflow = game.mechanisms.some((mechanism) => mechanism.overflowing);
+    $("#hud-water").textContent = overflow ? "OVERFLOW" : pressure > .86 ? "HIGH" : pressure > .56 ? "RISING" : "LOW";
     $("#progress-fill").style.width = `${Math.min(100, (travelled / game.route.distance) * 100)}%`;
   }
 
@@ -122,6 +142,13 @@
       if (game.state === "paused") setState("playing");
     } else if (action === "restart") {
       startRoute(game.routeIndex);
+    } else if (action === "puzzle-close") {
+      if (game.state === "puzzle") {
+        game.puzzleMechanism = null;
+        setState("playing");
+      }
+    } else if (action === "check-current") {
+      checkCurrent();
     }
   }
 
@@ -438,6 +465,86 @@
     });
   }
 
+  function drawWaterChannels(cameraX) {
+    game.mechanisms.forEach((mechanism) => {
+      const x = mechanism.x - cameraX;
+      if (x < -150 || x > canvas.width + 150) return;
+      const spill = Math.max(0, mechanism.waterLevel - .58) * 78;
+      const waterDepth = 7 + mechanism.waterLevel * 15 + spill;
+      const surfaceY = 500 - waterDepth;
+      ctx.fillStyle = "#4b5943";
+      roundRect(ctx, x - 88, 478, 176, 25, 4);
+      ctx.fill();
+
+      const water = ctx.createLinearGradient(0, surfaceY, 0, 501);
+      water.addColorStop(0, mechanism.overflowing ? "#7ed6cc" : "#62bdb7");
+      water.addColorStop(.24, "#428f91");
+      water.addColorStop(1, "#315d67");
+      ctx.fillStyle = water;
+      ctx.beginPath();
+      ctx.moveTo(x - 86, surfaceY + Math.sin(game.worldTime * 2 + mechanism.phase) * 2);
+      for (let point = 0; point <= 16; point += 1) {
+        const px = x - 86 + point * 10.75;
+        const py = surfaceY + Math.sin(game.worldTime * (2.5 + mechanism.pressure) + point * .8 + mechanism.phase) * (1.5 + mechanism.pressure * 1.7);
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(x + 86, 501);
+      ctx.lineTo(x - 86, 501);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = mechanism.overflowing ? "rgba(231, 252, 221, .95)" : "rgba(190, 239, 218, .8)";
+      ctx.lineWidth = mechanism.overflowing ? 2.5 : 1.5;
+      ctx.beginPath();
+      for (let point = 0; point <= 16; point += 1) {
+        const px = x - 86 + point * 10.75;
+        const py = surfaceY + Math.sin(game.worldTime * (2.5 + mechanism.pressure) + point * .8 + mechanism.phase) * (1.5 + mechanism.pressure * 1.7);
+        if (point === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      for (let glint = 0; glint < 4; glint += 1) {
+        const glintX = x - 70 + ((game.worldTime * (24 + mechanism.pressure * 36) + glint * 47 + mechanism.phase * 11) % 140);
+        const glintY = surfaceY + 5 + Math.sin(glintX * .09 + game.worldTime * 3) * 2;
+        ctx.strokeStyle = `rgba(218, 251, 221, ${.55 + mechanism.pressure * .2})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(glintX, glintY);
+        ctx.lineTo(glintX + 8, glintY - 1);
+        ctx.stroke();
+      }
+
+      const gateY = 488 - mechanism.gateOpening * 13;
+      ctx.fillStyle = "#796246";
+      ctx.fillRect(x - 51, gateY - 4, 5, 25);
+      ctx.fillRect(x + 46, gateY - 4, 5, 25);
+      ctx.fillStyle = "#b28a58";
+      ctx.fillRect(x - 47, gateY, 93, 5);
+      for (let slat = -36; slat <= 36; slat += 18) {
+        ctx.fillStyle = "#d0aa70";
+        ctx.fillRect(x + slat, gateY + 5, 4, Math.max(3, 12 - mechanism.gateOpening * 9));
+      }
+
+      if (spill > 10) {
+        ctx.fillStyle = mechanism.overflowing ? "rgba(177, 235, 220, .66)" : "rgba(96, 188, 180, .42)";
+        ctx.beginPath();
+        ctx.ellipse(x, 497, 66, 4 + spill * .08, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (mechanism.overflowing) {
+        for (let drop = 0; drop < 5; drop += 1) {
+          const dx = x - 52 + ((game.worldTime * 42 + drop * 26 + mechanism.phase * 9) % 104);
+          const dy = 486 + Math.sin(game.worldTime * 7 + drop) * 6;
+          ctx.fillStyle = "rgba(197, 244, 224, .86)";
+          ctx.beginPath();
+          ctx.ellipse(dx, dy, 2, 4, -.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    });
+  }
+
   function drawPlatforms(cameraX) {
     ctx.fillStyle = "#667b4c";
     ctx.fillRect(0, 500, canvas.width, 100);
@@ -484,6 +591,25 @@
     const y = mechanism.y;
     const wheelY = y - 41;
     const rotation = game.worldTime * (mechanism.active ? 2.5 : .48) + mechanism.phase;
+    ctx.save();
+    ctx.strokeStyle = mechanism.active ? "#9de8c5" : "#786847";
+    ctx.lineWidth = mechanism.active ? 3 : 2;
+    ctx.lineCap = "round";
+    ctx.setLineDash(mechanism.active ? [8, 7] : []);
+    ctx.lineDashOffset = -game.worldTime * 28;
+    if (mechanism.active) {
+      ctx.shadowColor = "#8fffd0";
+      ctx.shadowBlur = 10;
+    }
+    ctx.beginPath();
+    ctx.moveTo(x - 100, y - 17);
+    ctx.lineTo(x - 29, y - 17);
+    ctx.lineTo(x - 22, y - 42);
+    ctx.moveTo(x + 100, y - 17);
+    ctx.lineTo(x + 29, y - 17);
+    ctx.lineTo(x + 22, y - 42);
+    ctx.stroke();
+    ctx.restore();
     if (mechanism.active) {
       ctx.fillStyle = "rgba(247, 215, 137, .13)";
       ctx.beginPath();
@@ -514,6 +640,19 @@
     ctx.beginPath();
     ctx.arc(x, wheelY, 15, 0, Math.PI * 2);
     ctx.stroke();
+    const positiveAngle = mechanism.brushes.positive ? Math.PI * .72 : -Math.PI * .72;
+    const negativeAngle = mechanism.brushes.negative ? Math.PI * .28 : Math.PI * 1.28;
+    [positiveAngle, negativeAngle].forEach((angle, index) => {
+      const brushX = x + Math.cos(angle) * 23;
+      const brushY = wheelY + Math.sin(angle) * 23;
+      ctx.fillStyle = mechanism.active ? "#a4e2ca" : index === 0 ? "#e4bd7b" : "#9bc5d5";
+      ctx.save();
+      ctx.translate(brushX, brushY);
+      ctx.rotate(angle);
+      roundRect(ctx, -8, -3, 16, 6, 2);
+      ctx.fill();
+      ctx.restore();
+    });
     ctx.save();
     ctx.translate(x, wheelY);
     ctx.rotate(rotation);
@@ -537,6 +676,13 @@
         ctx.fillStyle = spark % 2 ? "#b8efca" : "#f1d78f";
         ctx.fillRect(x + Math.sin(game.worldTime * 4 + spark) * 10, sparkY, 3, 3);
       }
+      const currentX = x - 96 + ((game.worldTime * 85 + mechanism.phase * 17) % 66);
+      ctx.fillStyle = "#d5f6b0";
+      ctx.shadowColor = "#8fffd0";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(currentX, y - 17, 3, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -617,11 +763,108 @@
     ctx.fillStyle = "#f4eedc";
     ctx.font = "12px 'DM Sans', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(game.player.interactionTime > 0 ? "Turning the wheel..." : "E  Turn commutator", x, y + 10);
+    ctx.fillText("E  Repair commutator", x, y + 10);
+  }
+
+  function updatePuzzlePanel() {
+    const mechanism = game.puzzleMechanism;
+    if (!mechanism) return;
+    const connected = mechanism.brushes.positive === mechanism.required.positive
+      && mechanism.brushes.negative === mechanism.required.negative;
+    const board = $(".circuit-board");
+    board.classList.toggle("is-live", mechanism.active);
+    board.classList.toggle("is-ready", connected && !mechanism.active);
+    board.classList.toggle("is-error", !connected && mechanism.feedback === "incorrect");
+    $("[data-contact='positive']").classList.toggle("is-flipped", mechanism.brushes.positive === 1);
+    $("[data-contact='negative']").classList.toggle("is-flipped", mechanism.brushes.negative === 1);
+    $("#positive-position").textContent = `Segment ${mechanism.brushes.positive ? "B" : "A"}`;
+    $("#negative-position").textContent = `Segment ${mechanism.brushes.negative ? "B" : "A"}`;
+    $("#circuit-feedback").className = `circuit-feedback${connected ? " is-good" : mechanism.feedback === "incorrect" ? " is-error" : ""}`;
+    if (mechanism.active) {
+      $("#circuit-feedback").textContent = "Current flowing. The rotor is turning and the sluice is open.";
+    } else if (connected) {
+      $("#circuit-feedback").textContent = "Contacts aligned. The circuit is ready for a current test.";
+    } else {
+      $("#circuit-feedback").textContent = "Connection mismatch: flip one brush so the contacts meet opposite segments.";
+    }
+    updateWaterDisplay(mechanism);
+  }
+
+  function updateWaterDisplay(mechanism) {
+    const opening = Math.round(mechanism.gateOpening * 100);
+    const level = Math.round(mechanism.waterLevel * 100);
+    const pressure = Math.round(mechanism.pressure * 100);
+    $("#sluice-control").value = opening;
+    $("#sluice-opening-label").textContent = `${opening}%`;
+    $("#water-level-label").textContent = mechanism.overflowing ? "OVERFLOW" : level > 68 ? "HIGH" : level > 40 ? "RISING" : "LOW";
+    $("#water-pressure-label").textContent = `${pressure}%`;
+    $("#water-level-fill").style.width = `${Math.min(100, level)}%`;
+    $(".water-level-track").classList.toggle("is-high", mechanism.overflowing || level > 72);
+    $("#overflow-warning").hidden = !mechanism.overflowing;
+  }
+
+  function updateWater(dt) {
+    game.mechanisms.forEach((mechanism) => {
+      const wasOverflowing = mechanism.overflowing;
+      const inflow = mechanism.active ? .1 : .18;
+      const drainRate = mechanism.active ? .32 : .3;
+      mechanism.waterLevel = clamp(mechanism.waterLevel + (inflow - mechanism.gateOpening * drainRate) * dt, .08, 1.18);
+      mechanism.pressure = clamp(.18 + mechanism.waterLevel * .76 + (1 - mechanism.gateOpening) * .32, 0, 1.25);
+      mechanism.overflowing = mechanism.waterLevel >= .96;
+      if (mechanism.overflowing && !wasOverflowing) {
+        $("#announcer").textContent = "A terrace channel is overflowing. Open its sluice gate to bring the water down.";
+      }
+      if (game.puzzleMechanism === mechanism) updateWaterDisplay(mechanism);
+    });
+    game.waterCooldown = Math.max(0, game.waterCooldown - dt);
+  }
+
+  function waterHazardAt(player) {
+    const playerLeft = player.x - player.width / 2;
+    const playerRight = player.x + player.width / 2;
+    const playerBottom = player.y + player.height;
+    return game.mechanisms.find((mechanism) => {
+      const depth = Math.max(0, (mechanism.waterLevel - .62) * 115);
+      if (depth < 8) return false;
+      const hazard = { left: mechanism.x - 72, right: mechanism.x + 72, top: 500 - depth };
+      return playerRight > hazard.left && playerLeft < hazard.right && playerBottom > hazard.top && player.y < 500;
+    }) || null;
+  }
+
+  function openPuzzle(mechanism) {
+    if (!mechanism || mechanism.active) return;
+    game.puzzleMechanism = mechanism;
+    mechanism.feedback = "";
+    $("#mechanism-title").innerHTML = `Bring the ${game.routeIndex === 1 ? "watermill" : "waterwheel"} to life<span>.</span>`;
+    $(".circuit-check").hidden = false;
+    $(".circuit-close").hidden = true;
+    updatePuzzlePanel();
+    setState("puzzle");
+    $(".mechanism-close").focus();
+  }
+
+  function checkCurrent() {
+    const mechanism = game.puzzleMechanism;
+    if (!mechanism || mechanism.active) return;
+    const connected = mechanism.brushes.positive === mechanism.required.positive
+      && mechanism.brushes.negative === mechanism.required.negative;
+    mechanism.feedback = connected ? "correct" : "incorrect";
+    mechanism.feedbackUntil = game.worldTime + 1.5;
+    if (connected) {
+      mechanism.active = true;
+      game.score += 1;
+      $("#announcer").textContent = `Correct connection. ${game.score} of 3 commutators powered.`;
+      $(".circuit-check").hidden = true;
+      $(".circuit-close").hidden = false;
+    } else {
+      $("#announcer").textContent = "Incorrect connection. Flip a brush contact and try again.";
+    }
+    updatePuzzlePanel();
+    updateHud();
   }
 
   function tryInteract() {
-    if (game.state !== "playing" || game.player.interactionTime > 0) return;
+    if (game.state !== "playing") return;
     const player = game.player;
     if (!player.grounded) return;
     const mechanism = game.mechanisms
@@ -629,8 +872,7 @@
       .sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))[0];
     if (!mechanism) return;
     player.facing = mechanism.x >= player.x ? 1 : -1;
-    player.interactionTime = .62;
-    game.pendingMechanism = mechanism;
+    openPuzzle(mechanism);
   }
 
   function jump() {
@@ -641,11 +883,13 @@
 
   function update(dt) {
     if (game.state !== "playing") return;
+    updateWater(dt);
     const player = game.player;
     const right = game.keys.has("ArrowRight") || game.keys.has("d") || game.touchDirection === 1;
     const left = game.keys.has("ArrowLeft") || game.keys.has("a") || game.touchDirection === -1;
     const movement = Number(right) - Number(left);
-    player.velocityX = movement * game.route.speed;
+    player.wading = Boolean(waterHazardAt(player));
+    player.velocityX = movement * game.route.speed * (player.wading ? .58 : 1);
     if (movement !== 0) {
       player.facing = Math.sign(movement);
       player.walkTime += dt;
@@ -708,6 +952,16 @@
       }
     }
 
+    const floodCollision = waterHazardAt(player);
+    player.wading = Boolean(floodCollision);
+    if (floodCollision && floodCollision.overflowing && game.waterCooldown <= 0) {
+      player.x = clamp(player.x - (movement || player.facing) * 30, player.width / 2, game.route.worldLength - player.width / 2);
+      player.velocityY = -190;
+      player.grounded = false;
+      game.waterCooldown = 1.05;
+      $("#announcer").textContent = "Overflow! The current pushed you back.";
+    }
+
     game.cameraX = clamp(player.x - canvas.width * .38, 0, game.route.worldLength - canvas.width);
     game.roadOffset = game.cameraX;
     updateHud();
@@ -716,12 +970,21 @@
   }
 
   function drawGame(timestamp) {
-    if (game.state !== "playing") return;
+    if (!["playing", "puzzle"].includes(game.state)) {
+      game.frameRunning = false;
+      game.lastTime = 0;
+      return;
+    }
     const dt = game.lastTime ? Math.min((timestamp - game.lastTime) / 1000, .035) : 0;
     game.lastTime = timestamp;
-    update(dt);
+    if (game.state === "playing") update(dt);
+    else {
+      updateWater(dt);
+      updateHud();
+    }
     drawBackground(dt);
     drawPlatforms(game.cameraX);
+    drawWaterChannels(game.cameraX);
     game.obstacles.forEach((obstacle) => drawRockObstacle(obstacle, game.cameraX));
     game.mechanisms.forEach((mechanism) => drawMechanism(mechanism, game.cameraX));
     drawPlayer(game.cameraX);
@@ -730,6 +993,14 @@
   }
 
   document.addEventListener("click", (event) => {
+    const brushButton = event.target.closest("[data-brush]");
+    if (brushButton && game.puzzleMechanism) {
+      const contact = brushButton.dataset.brush;
+      game.puzzleMechanism.brushes[contact] = 1 - game.puzzleMechanism.brushes[contact];
+      game.puzzleMechanism.feedback = "";
+      updatePuzzlePanel();
+      return;
+    }
     const actionButton = event.target.closest("[data-action]");
     if (actionButton) {
       event.preventDefault();
@@ -742,6 +1013,7 @@
   document.addEventListener("keydown", (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", " ", "Enter"].includes(key)) event.preventDefault();
+    if (key === "Escape" && game.state === "puzzle") { handleAction("puzzle-close"); return; }
     if (["Escape", "p"].includes(key) && game.state === "playing") { pauseGame(); return; }
     if (["Escape", "p"].includes(key) && game.state === "paused") { setState("playing"); return; }
     if (event.repeat) return;
@@ -775,6 +1047,11 @@
       if (button.dataset.control === "jump") jump();
       else tryInteract();
     });
+  });
+  $("#sluice-control").addEventListener("input", (event) => {
+    if (!game.puzzleMechanism) return;
+    game.puzzleMechanism.gateOpening = Number(event.target.value) / 100;
+    updateWaterDisplay(game.puzzleMechanism);
   });
   seedRain();
   drawBackground(0);
