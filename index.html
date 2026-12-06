@@ -35,7 +35,7 @@
           <div class="menu-content">
             <p class="eyebrow"><span class="eyebrow-line"></span> YOUR NEXT STOP: SOMEWHERE NICE</p>
             <h1>Monsoon<br><span>Commute</span></h1>
-            <p class="intro">A little scooter. A lot of rain.<br>Make it home with the good stuff.</p>
+            <p class="intro">A hillside trail. A lot of rain.<br>Keep the old waterwheel turning.</p>
             <div class="menu-actions">
               <button class="button button-primary" data-action="levels"><span>Choose your route</span><span class="button-arrow">→</span></button>
               <button class="button button-quiet" data-action="instructions">How to play <span aria-hidden="true">↗</span></button>
@@ -95,6 +95,12 @@
             <button class="pause-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
           </div>
           <canvas id="game-canvas" width="960" height="600" aria-label="Platform game in a terraced paddy. Walk with left and right arrows, jump with up or space, and press E near a commutator."></canvas>
+          <aside class="tutorial-card" id="tutorial-card" aria-label="Step-by-step tutorial">
+            <div class="tutorial-topline"><span id="tutorial-step-label">GUIDE 1 / 7</span><button data-action="skip-tutorial">Skip guide</button></div>
+            <h3 id="tutorial-title">Walk the terraces</h3>
+            <p id="tutorial-copy" role="status" aria-live="polite">Use ← → or A / D to move along the trail.</p>
+            <div class="tutorial-progress"><span id="tutorial-progress-fill"></span></div>
+          </aside>
           <div class="game-controls" aria-label="Touch controls">
             <button class="control-button" data-steer="left" aria-label="Move left">←</button>
             <button class="control-button" data-control="jump" aria-label="Jump">↑</button>
@@ -162,6 +168,7 @@
               <h2 id="message-title">Take a breather<span>.</span></h2>
               <p id="message-copy">The rain will wait. Your route is right where you left it.</p>
               <button class="button button-primary" data-action="resume"><span>Back on the road</span><span class="button-arrow">→</span></button>
+              <button class="button button-primary retry-checkpoint" id="retry-checkpoint" data-action="retry-checkpoint" hidden><span>Retry from checkpoint</span><span class="button-arrow">↻</span></button>
               <button class="button button-quiet message-secondary" data-action="restart">Start this route over</button>
               <button class="button button-quiet message-secondary" data-action="levels">Choose a different route</button>
             </div>

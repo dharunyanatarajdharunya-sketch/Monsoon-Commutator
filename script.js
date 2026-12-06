@@ -33,6 +33,9 @@
     cameraX: 0,
     frameRunning: false,
     waterCooldown: 0,
+    floodHits: 0,
+    tutorialStep: -1,
+    checkpoint: null,
   };
 
   const $ = (selector) => document.querySelector(selector);
@@ -97,6 +100,8 @@
       nextPhaseAt: 0,
       phaseTransitionUntil: 0,
       transitionOldPhase: 0,
+      transitionResolved: false,
+      timingFlips: 0,
       waterLevel: .2,
       gateOpening: .35,
       pressure: .3,
@@ -107,11 +112,99 @@
     game.roadOffset = 0;
     game.worldTime = 0;
     game.cameraX = 0;
-    game.pendingMechanism = null;
     game.waterCooldown = 0;
+    game.floodHits = 0;
     updateHud();
     $("#hud-route-name").textContent = game.route.name;
     $("#hud-target").textContent = game.route.distance;
+    setTutorialStep(game.routeIndex === 0 ? 0 : -1);
+    saveCheckpoint();
+    setState("playing");
+  }
+
+  function setTutorialStep(step) {
+    game.tutorialStep = step;
+    const card = $("#tutorial-card");
+    card.hidden = step < 0;
+    document.querySelectorAll(".tutorial-highlight").forEach((item) => item.classList.remove("tutorial-highlight"));
+    if (step < 0) return;
+    const lessons = [
+      ["Walk the terraces", "Use ← → or A / D to follow the trail. Move toward the glowing copper wheel.", "Move left or right to continue."],
+      ["Jump the rocks", "Press ↑, W, or Space to jump. The little stones are solid, but the high platforms are safe.", "Jump once to continue."],
+      ["Find the commutator", "Stand close to the wheel and press E or Enter. On touch screens, tap the ⚡ button.", "Open the glowing mechanism to continue."],
+      ["Flip the brush contacts", "Match each brush to its highlighted segment. A correct pair closes the direct-current circuit.", "Flip a brush contact to continue."],
+      ["Test the current", "When both contacts match, test the current. A wrong connection interrupts power and raises pressure.", "Connect the current to continue."],
+      ["Control the water", "Use the sluice slider to lower pressure. If power drops, the channel rises faster.", "Adjust the gate to continue."],
+      ["Keep the rotor in time", "Watch the countdown. When FLIP NOW appears, flip both brushes together before the window closes.", "Catch one rotor reversal to finish the guide."],
+      ["You’re ready", "Keep the current steady, balance the water, and reach the finish flag. Your checkpoints save each repaired wheel.", "Tutorial complete."],
+    ];
+    const [title, copy, prompt] = lessons[Math.min(step, lessons.length - 1)];
+    $("#tutorial-step-label").textContent = step === 7 ? "GUIDE COMPLETE" : `GUIDE ${step + 1} / 7`;
+    $("#tutorial-title").textContent = title;
+    $("#tutorial-copy").textContent = step === 7 ? copy : `${copy} ${prompt}`;
+    $("#tutorial-progress-fill").style.width = `${Math.min(100, (step / 7) * 100)}%`;
+    card.classList.toggle("is-complete", step === 7);
+    const highlights = {
+      0: [".control-button[data-steer='left']", ".control-button[data-steer='right']"],
+      1: ["[data-control='jump']"],
+      2: ["[data-control='interact']"],
+      3: [".brush-toggle[data-brush='positive']", ".brush-toggle[data-brush='negative']"],
+      4: [".circuit-check"],
+      5: ["#sluice-control"],
+      6: [".rotor-timing", ".synchronized-flip"],
+    };
+    (highlights[step] || []).forEach((selector) => {
+      document.querySelectorAll(selector).forEach((item) => item.classList.add("tutorial-highlight"));
+    });
+  }
+
+  function advanceTutorial(from, to) {
+    if (game.routeIndex === 0 && game.tutorialStep === from) setTutorialStep(to);
+  }
+
+  function saveCheckpoint() {
+    game.checkpoint = {
+      x: game.player.x,
+      score: game.score,
+      tutorialStep: game.tutorialStep,
+      mechanisms: game.mechanisms.map((mechanism) => ({
+        active: mechanism.active,
+        currentOn: mechanism.currentOn,
+        brushes: { ...mechanism.brushes },
+        commutatorPhase: mechanism.commutatorPhase,
+        timingFlips: mechanism.timingFlips,
+        waterLevel: mechanism.waterLevel,
+        gateOpening: mechanism.gateOpening,
+        pressure: mechanism.pressure,
+        overflowing: mechanism.overflowing,
+        nextPhaseIn: Math.max(0, mechanism.nextPhaseAt - game.worldTime),
+      })),
+    };
+  }
+
+  function retryCheckpoint() {
+    const checkpoint = game.checkpoint;
+    if (!checkpoint) return;
+    game.player = { ...game.player, x: checkpoint.x, y: 448, velocityY: 0, velocityX: 0, grounded: false, interactionTime: 0 };
+    game.score = checkpoint.score;
+    game.floodHits = 0;
+    game.waterCooldown = 0;
+    game.keys.clear();
+    game.mechanisms.forEach((mechanism, index) => {
+      const saved = checkpoint.mechanisms[index];
+      Object.assign(mechanism, saved, {
+        brushes: { ...saved.brushes },
+        required: saved.commutatorPhase === 0 ? { positive: 1, negative: 0 } : { positive: 0, negative: 1 },
+        nextPhaseAt: saved.currentOn ? game.worldTime + Math.max(2, saved.nextPhaseIn) : 0,
+        phaseTransitionUntil: 0,
+        transitionResolved: true,
+      });
+    });
+    setTutorialStep(checkpoint.tutorialStep);
+    $("#retry-checkpoint").hidden = true;
+    game.cameraX = clamp(game.player.x - canvas.width * .38, 0, game.route.worldLength - canvas.width);
+    game.roadOffset = game.cameraX;
+    updateHud();
     setState("playing");
   }
 
@@ -126,15 +219,21 @@
     $("#progress-fill").style.width = `${Math.min(100, (travelled / game.route.distance) * 100)}%`;
   }
 
+  function routeRequirementsMet() {
+    return game.mechanisms.every((mechanism) => mechanism.currentOn
+      && (game.routeIndex !== 0 || mechanism.timingFlips > 0));
+  }
+
   function showResult(won) {
-    $("#message-eyebrow").textContent = won ? "THE WATER IS FLOWING" : "A LITTLE PAUSE";
-    $("#message-title").innerHTML = won ? "The valley is alive<span>.</span>" : "Take a breather<span>.</span>";
+    $("#message-eyebrow").textContent = won ? "THE WATER IS FLOWING" : "CHANNEL OVERFLOW";
+    $("#message-title").innerHTML = won ? "The valley is alive<span>.</span>" : "The water got ahead<span>.</span>";
     $("#message-copy").textContent = won
       ? `You powered every commutator on ${game.route.name.toLowerCase()}. The terraces are glowing again.`
-      : `You have powered ${game.score} of ${game.mechanisms.length} commutators. Your progress is saved for this ride.`;
+      : `Your last checkpoint is safe. Retry there with ${game.score} of ${game.mechanisms.length} commutators still powered.`;
     $("[data-action='resume']").hidden = true;
+    $("#retry-checkpoint").hidden = won;
     setState(won ? "complete" : "gameover");
-    $("#announcer").textContent = won ? "Route complete. All commutators are active." : "You paused before the route was complete.";
+    $("#announcer").textContent = won ? "Route complete. All commutators are active." : "Channel overflow. Retry from your last checkpoint.";
   }
 
   function pauseGame() {
@@ -161,6 +260,11 @@
       if (game.state === "paused") setState("playing");
     } else if (action === "restart") {
       startRoute(game.routeIndex);
+    } else if (action === "retry-checkpoint") {
+      retryCheckpoint();
+    } else if (action === "skip-tutorial") {
+      setTutorialStep(-1);
+      if (game.checkpoint) game.checkpoint.tutorialStep = -1;
     } else if (action === "puzzle-close") {
       if (game.state === "puzzle") {
         game.puzzleMechanism = null;
@@ -636,13 +740,26 @@
   }
 
   function drawRouteMarkers(cameraX) {
+    const syncRequired = game.routeIndex === 0
+      && game.mechanisms.some((mechanism) => mechanism.active)
+      && !game.mechanisms.some((mechanism) => mechanism.timingFlips > 0);
     const markers = [
       { x: 130, label: "START", color: "#a4e2ca" },
-      { x: game.route.worldLength - 48, label: "FINISH", color: "#f0d48f" },
+      { x: game.route.worldLength - 48, label: syncRequired ? "SYNC" : "FINISH", color: "#f0d48f" },
     ];
     markers.forEach((marker) => {
       const x = marker.x - cameraX;
       if (x < -40 || x > canvas.width + 40) return;
+      const highlighted = (game.tutorialStep === 0 && marker.label === "START")
+        || (game.tutorialStep === 7 && marker.label === "FINISH");
+      if (highlighted) {
+        ctx.strokeStyle = "rgba(240, 212, 143, .9)";
+        ctx.shadowColor = "#f0d48f";
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x - 6, 395, 57, 57);
+        ctx.shadowBlur = 0;
+      }
       ctx.strokeStyle = "#745d43";
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -669,6 +786,16 @@
   function drawRockObstacle(obstacle, cameraX) {
     const x = obstacle.x - cameraX;
     if (x + obstacle.width < -30 || x - obstacle.width > canvas.width + 30) return;
+    if (game.tutorialStep === 1 && obstacle === game.obstacles[0]) {
+      ctx.strokeStyle = "rgba(240, 212, 143, .9)";
+      ctx.shadowColor = "#f0d48f";
+      ctx.shadowBlur = 17;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(x, obstacle.y + obstacle.height * .63, obstacle.width * .78, obstacle.height * .7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
     drawRock(x, obstacle.y + obstacle.height * .63, obstacle.width / 42);
   }
 
@@ -678,6 +805,16 @@
     const y = mechanism.y;
     const wheelY = y - 41;
     const rotation = game.worldTime * (mechanism.currentOn ? .62 : .28) + mechanism.phase;
+    if (game.tutorialStep === 2 && !mechanism.active) {
+      ctx.strokeStyle = "rgba(240, 212, 143, .95)";
+      ctx.shadowColor = "#f0d48f";
+      ctx.shadowBlur = 22;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, wheelY, 34 + Math.sin(game.worldTime * 4) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
     ctx.save();
     ctx.strokeStyle = mechanism.currentOn ? "#9de8c5" : "#786847";
     ctx.lineWidth = mechanism.currentOn ? 3 : 2;
@@ -953,6 +1090,7 @@
       if (game.worldTime >= mechanism.nextPhaseAt) {
         mechanism.transitionOldPhase = mechanism.commutatorPhase;
         mechanism.commutatorPhase = 1 - mechanism.commutatorPhase;
+        mechanism.transitionResolved = false;
         mechanism.required = mechanism.commutatorPhase === 0
           ? { positive: 1, negative: 0 }
           : { positive: 0, negative: 1 };
@@ -983,12 +1121,17 @@
   function openPuzzle(mechanism) {
     if (!mechanism) return;
     game.puzzleMechanism = mechanism;
+    game.player.interactionTime = .42;
     mechanism.feedback = "";
-    $("#mechanism-title").innerHTML = `Bring the ${game.routeIndex === 1 ? "watermill" : "waterwheel"} to life<span>.</span>`;
+    const rotorName = game.routeIndex === 1 ? "watermill" : "waterwheel";
+    $("#mechanism-title").innerHTML = mechanism.active
+      ? `Keep the ${rotorName} current steady<span>.</span>`
+      : `Bring the ${rotorName} to life<span>.</span>`;
     $(".circuit-check").hidden = false;
     $(".circuit-close").hidden = true;
     updatePuzzlePanel();
     setState("puzzle");
+    advanceTutorial(2, 3);
     $(".mechanism-close").focus();
   }
 
@@ -999,14 +1142,20 @@
     mechanism.feedback = connected ? "correct" : "incorrect";
     mechanism.feedbackUntil = game.worldTime + 1.5;
     if (connected) {
-      if (!mechanism.active) {
+      const newlyPowered = !mechanism.active;
+      if (newlyPowered) {
         mechanism.active = true;
         game.score += 1;
       }
       mechanism.currentOn = true;
       mechanism.phaseTransitionUntil = 0;
+      mechanism.transitionResolved = true;
       mechanism.nextPhaseAt = game.worldTime + mechanism.phasePeriod;
       $("#announcer").textContent = `Correct connection. ${game.score} of ${game.mechanisms.length} commutators powered.`;
+      if (newlyPowered) {
+        advanceTutorial(4, 5);
+        saveCheckpoint();
+      }
     } else {
       interruptCurrent(mechanism, "Incorrect switching interrupted current and increased water pressure.");
     }
@@ -1022,9 +1171,18 @@
     mechanism.feedback = "";
     if (brushesMatchPhase(mechanism, mechanism.commutatorPhase)) {
       mechanism.currentOn = true;
+      resolveRotorFlip(mechanism);
     }
     updatePuzzlePanel();
     updateHud();
+  }
+
+  function resolveRotorFlip(mechanism) {
+    if (mechanism.phaseTransitionUntil <= game.worldTime || mechanism.transitionResolved) return;
+    mechanism.transitionResolved = true;
+    mechanism.timingFlips += 1;
+    advanceTutorial(6, 7);
+    saveCheckpoint();
   }
 
   function tryInteract() {
@@ -1043,6 +1201,7 @@
     if (game.state !== "playing" || !game.player.grounded || game.player.interactionTime > 0) return;
     game.player.velocityY = -565;
     game.player.grounded = false;
+    advanceTutorial(1, 2);
   }
 
   function update(dt) {
@@ -1053,6 +1212,7 @@
     const right = game.keys.has("ArrowRight") || game.keys.has("d") || game.touchDirection === 1;
     const left = game.keys.has("ArrowLeft") || game.keys.has("a") || game.touchDirection === -1;
     const movement = Number(right) - Number(left);
+    if (movement !== 0) advanceTutorial(0, 1);
     player.wading = Boolean(waterHazardAt(player));
     const conveyorPush = game.conveyor && player.grounded
       && player.x > game.conveyor.x && player.x < game.conveyor.x + game.conveyor.width
@@ -1062,19 +1222,10 @@
       player.facing = Math.sign(movement);
       player.walkTime += dt;
     }
-    if (player.interactionTime > 0) {
-      player.interactionTime = Math.max(0, player.interactionTime - dt);
-      if (player.interactionTime === 0 && game.pendingMechanism) {
-        game.pendingMechanism.active = true;
-        game.pendingMechanism = null;
-        game.score += 1;
-        $("#announcer").textContent = `${game.score} of 3 commutators powered.`;
-      }
-    }
+    if (player.interactionTime > 0) player.interactionTime = Math.max(0, player.interactionTime - dt);
 
     const previousX = player.x;
-    const allCurrentSteady = game.mechanisms.every((mechanism) => mechanism.currentOn);
-    const finishBoundary = allCurrentSteady
+    const finishBoundary = routeRequirementsMet()
       ? game.route.worldLength - player.width / 2
       : game.route.worldLength - 105;
     player.x = clamp(player.x + player.velocityX * dt, player.width / 2, finishBoundary);
@@ -1087,10 +1238,9 @@
           : obstacle.x + obstacle.width / 2 + player.width / 2;
       }
     });
-    player.x = clamp(player.x, player.width / 2, game.route.worldLength - player.width / 2);
+    player.x = clamp(player.x, player.width / 2, finishBoundary);
     if (player.x !== previousX && player.interactionTime > 0) {
       player.interactionTime = 0;
-      game.pendingMechanism = null;
     }
 
     const previousBottom = player.y + player.height;
@@ -1128,14 +1278,19 @@
       player.velocityY = -190;
       player.grounded = false;
       game.waterCooldown = 1.05;
+      game.floodHits += 1;
       $("#announcer").textContent = "Overflow! The current pushed you back.";
+      if (game.floodHits >= 3) {
+        showResult(false);
+        return;
+      }
     }
 
     game.cameraX = clamp(player.x - canvas.width * .38, 0, game.route.worldLength - canvas.width);
     game.roadOffset = game.cameraX;
     updateHud();
 
-    if (player.x >= game.route.worldLength - 35 && allCurrentSteady) showResult(true);
+    if (player.x >= game.route.worldLength - 35 && routeRequirementsMet()) showResult(true);
   }
 
   function drawGame(timestamp) {
@@ -1179,6 +1334,8 @@
       }
       updatePuzzlePanel();
       updateHud();
+      advanceTutorial(3, 4);
+      if (inTimingWindow && connected) resolveRotorFlip(mechanism);
       return;
     }
     const actionButton = event.target.closest("[data-action]");
@@ -1232,6 +1389,7 @@
     if (!game.puzzleMechanism) return;
     game.puzzleMechanism.gateOpening = Number(event.target.value) / 100;
     updateWaterDisplay(game.puzzleMechanism);
+    advanceTutorial(5, 6);
   });
   seedRain();
   drawBackground(0);
