@@ -101,6 +101,45 @@
             <span>EXPLORE THE TERRACES</span>
             <button class="control-button" data-steer="right" aria-label="Move right">→</button>
           </div>
+          <section class="mechanism-panel" id="mechanism-panel" hidden role="dialog" aria-modal="true" aria-labelledby="mechanism-title">
+            <div class="mechanism-card">
+              <button class="mechanism-close" data-action="puzzle-close" aria-label="Close circuit panel">×</button>
+              <p class="eyebrow"><span class="eyebrow-line"></span> TERRACE SLUICE · DC CIRCUIT</p>
+              <h2 id="mechanism-title">Bring the waterwheel to life<span>.</span></h2>
+              <p class="mechanism-intro">Flip the brush contacts onto opposite commutator segments, then test the current.</p>
+              <div class="circuit-board" aria-label="Commutator circuit diagram">
+                <svg class="circuit-diagram" viewBox="0 0 360 142" role="img" aria-label="Two brush contacts connected to a rotating commutator and motor">
+                  <path class="circuit-wire" data-wire="positive" d="M37 38H101M259 38H323V111H259" />
+                  <path class="circuit-wire" data-wire="negative" d="M37 104H101M259 104H323V38" />
+                  <circle class="circuit-terminal" cx="37" cy="38" r="7" />
+                  <circle class="circuit-terminal" cx="37" cy="104" r="7" />
+                  <text class="circuit-label" x="17" y="24">+</text>
+                  <text class="circuit-label" x="17" y="130">−</text>
+                  <g class="circuit-rotor">
+                    <circle class="rotor-ring" cx="180" cy="71" r="39" />
+                    <path class="rotor-segment rotor-segment-a" d="M180 32A39 39 0 0 1 219 71H180Z" />
+                    <path class="rotor-segment rotor-segment-b" d="M180 110A39 39 0 0 1 141 71H180Z" />
+                    <path class="rotor-spoke" d="M180 43V99M152 71H208" />
+                    <circle class="rotor-hub" cx="180" cy="71" r="7" />
+                  </g>
+                  <path class="brush-arm" d="M101 38l34 19M101 104l34-19M259 38l-34 19M259 104l-34-19" />
+                  <path class="brush-contact" data-contact="positive" d="M127 51l12 10" />
+                  <path class="brush-contact" data-contact="negative" d="M127 91l12-10" />
+                  <rect class="circuit-motor" x="291" y="55" width="47" height="39" rx="8" />
+                  <path class="motor-mark" d="M307 75h15m-7-8v16" />
+                  <text class="circuit-label" x="314" y="124">MOTOR</text>
+                </svg>
+                <div class="circuit-caption"><span><i class="wire-key"></i> COPPER BRUSHES</span><span class="flow-key"><i class="flow-dot"></i> DC CURRENT</span></div>
+              </div>
+              <div class="brush-controls">
+                <button class="brush-toggle" data-brush="positive"><span class="brush-polarity">+</span><span><small>POSITIVE BRUSH</small><strong id="positive-position">Segment A</strong></span><span class="flip-mark">↻</span></button>
+                <button class="brush-toggle" data-brush="negative"><span class="brush-polarity negative-polarity">−</span><span><small>NEGATIVE BRUSH</small><strong id="negative-position">Segment A</strong></span><span class="flip-mark">↻</span></button>
+              </div>
+              <p class="circuit-feedback" id="circuit-feedback" role="status" aria-live="polite">Set the brushes to opposite segments to close the circuit.</p>
+              <button class="button button-primary circuit-check" data-action="check-current"><span>Test the current</span><span class="button-arrow">⚡</span></button>
+              <button class="button button-primary circuit-close" data-action="puzzle-close" hidden><span>Back to the terraces</span><span class="button-arrow">→</span></button>
+            </div>
+          </section>
           <div class="game-message" id="game-message" hidden>
             <div class="message-card">
               <p class="eyebrow" id="message-eyebrow">JUST A LITTLE BREAK</p>
