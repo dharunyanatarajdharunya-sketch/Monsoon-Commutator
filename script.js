@@ -24,6 +24,7 @@
     spawnClock: 0,
     starClock: 0,
     roadOffset: 0,
+    worldTime: 0,
     lastTime: 0,
     keys: new Set(),
     touchDirection: 0,
@@ -60,6 +61,7 @@
     game.spawnClock = 0.5;
     game.starClock = 1.7;
     game.roadOffset = 0;
+    game.worldTime = 0;
     game.shake = 0;
     updateHud();
     $("#hud-route-name").textContent = game.route.name;
@@ -135,40 +137,43 @@
   function drawBackground(dt) {
     const width = canvas.width;
     const height = canvas.height;
-    ctx.fillStyle = "#586f70";
-    ctx.fillRect(0, 0, width, height);
-    const sky = ctx.createLinearGradient(0, 0, 0, height * .52);
-    sky.addColorStop(0, "#354e61");
-    sky.addColorStop(1, "#72827a");
+    game.worldTime += dt;
+    const sky = ctx.createLinearGradient(0, 0, 0, height * .53);
+    sky.addColorStop(0, "#718d9b");
+    sky.addColorStop(.52, "#b2c5bd");
+    sky.addColorStop(1, "#d5cba7");
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, height * .48);
-    ctx.fillStyle = "rgba(241, 203, 141, .45)";
-    ctx.beginPath();
-    ctx.arc(765, 145, 57, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(241, 203, 141, .15)";
-    ctx.beginPath();
-    ctx.arc(765, 145, 90, 0, Math.PI * 2);
-    ctx.fill();
-    drawSkyline();
+    ctx.fillRect(0, 0, width, height);
+    drawCloud(125 - (game.worldTime * 5 % 1120), 86, .86, .67);
+    drawCloud(510 - (game.worldTime * 8 % 1120), 125, 1.15, .55);
+    drawCloud(950 - (game.worldTime * 4 % 1120), 66, .72, .62);
+    drawHills();
+    drawTerraces();
+    drawPaddyDetails();
     const roadLeft = 205;
     const roadRight = 755;
-    ctx.fillStyle = "#34434a";
+    ctx.fillStyle = "#788b57";
     ctx.fillRect(roadLeft - 52, height * .38, 52, height * .62);
     ctx.fillRect(roadRight, height * .38, 52, height * .62);
-    ctx.fillStyle = "#26343b";
+    ctx.fillStyle = "#957d59";
+    ctx.fillRect(roadLeft - 6, height * .38, 10, height * .62);
+    ctx.fillRect(roadRight - 4, height * .38, 10, height * .62);
+    ctx.fillStyle = "#544f43";
     ctx.fillRect(roadLeft, height * .38, roadRight - roadLeft, height * .62);
-    ctx.fillStyle = "rgba(228, 209, 159, .65)";
-    ctx.fillRect(roadLeft, height * .38, 3, height * .62);
-    ctx.fillRect(roadRight - 3, height * .38, 3, height * .62);
+    ctx.fillStyle = "#756a54";
+    ctx.fillRect(roadLeft + 5, height * .38, roadRight - roadLeft - 10, height * .62);
+    ctx.fillStyle = "rgba(197, 194, 154, .46)";
+    ctx.fillRect(roadLeft + 5, height * .38, 2, height * .62);
+    ctx.fillRect(roadRight - 7, height * .38, 2, height * .62);
     const horizonScale = (y) => .25 + (y / height) * .75;
     [roadLeft + (roadRight - roadLeft) / 3, roadLeft + (roadRight - roadLeft) * 2 / 3].forEach((x) => {
       for (let y = -50 + game.roadOffset % 92; y < height; y += 92) {
         const scale = horizonScale(y);
-        ctx.fillStyle = `rgba(215, 222, 204, ${.42 * scale})`;
+        ctx.fillStyle = `rgba(215, 205, 164, ${.4 * scale})`;
         ctx.fillRect(x - 2 * scale, y, 4 * scale, 32 * scale);
       }
     });
+    drawRoadDebris();
     game.rain.forEach((drop) => {
       drop.y += drop.speed * dt;
       drop.x -= 36 * dt;
@@ -183,24 +188,266 @@
     });
   }
 
-  function drawSkyline() {
-    const buildings = [
-      [0, 210, 96, 188], [80, 175, 103, 223], [165, 226, 74, 172], [235, 159, 102, 239],
-      [337, 211, 94, 187], [430, 168, 115, 230], [545, 202, 90, 196], [635, 152, 100, 246],
-      [735, 211, 103, 187], [838, 178, 122, 220],
-    ];
-    buildings.forEach(([x, y, width, height], index) => {
-      ctx.fillStyle = index % 2 ? "#52646a" : "#495c64";
-      ctx.fillRect(x, y, width, height);
-      ctx.fillStyle = "rgba(229, 197, 138, .42)";
-      for (let wx = x + 12; wx < x + width - 8; wx += 23) {
-        for (let wy = y + 15; wy < y + height - 12; wy += 28) {
-          if ((wx + wy + index) % 3 !== 0) ctx.fillRect(wx, wy, 5, 8);
-        }
-      }
+  function drawCloud(x, y, scale, opacity) {
+    const wrappedX = ((x + 1240) % 1240) - 140;
+    ctx.save();
+    ctx.translate(wrappedX, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = `rgba(237, 244, 235, ${opacity})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 43, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(-23, 8, 22, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(1, -2, 27, 24, 0, 0, Math.PI * 2);
+    ctx.ellipse(26, 8, 23, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(143, 166, 168, ${opacity * .24})`;
+    ctx.beginPath();
+    ctx.ellipse(2, 16, 38, 8, 0, 0, Math.PI);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHills() {
+    const sway = Math.sin(game.worldTime * .13) * 13;
+    ctx.fillStyle = "#829c84";
+    ctx.beginPath();
+    ctx.moveTo(0, 295);
+    ctx.bezierCurveTo(95, 183 + sway, 164, 222, 275, 273);
+    ctx.bezierCurveTo(375, 194, 439, 176, 543, 255);
+    ctx.bezierCurveTo(655, 171, 736, 202, 835, 272);
+    ctx.bezierCurveTo(882, 222, 920, 203, 960, 217);
+    ctx.lineTo(960, 380);
+    ctx.lineTo(0, 380);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#64866e";
+    ctx.beginPath();
+    ctx.moveTo(0, 321);
+    ctx.bezierCurveTo(100, 252, 176, 250, 286, 309);
+    ctx.bezierCurveTo(365, 250, 433, 221, 543, 293);
+    ctx.bezierCurveTo(634, 230, 713, 246, 820, 310);
+    ctx.bezierCurveTo(870, 271, 915, 266, 960, 284);
+    ctx.lineTo(960, 390);
+    ctx.lineTo(0, 390);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(220, 228, 196, .36)";
+    for (let i = 0; i < 7; i += 1) {
+      const x = ((i * 167 + game.worldTime * 3) % 1100) - 80;
+      const y = 260 + (i % 3) * 18;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 27, 3 + (i % 2), -.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawTerraces() {
+    const drift = (game.roadOffset * .16) % 88;
+    ctx.fillStyle = "#738d56";
+    ctx.fillRect(0, 270, 205, 330);
+    ctx.fillRect(755, 270, 205, 330);
+
+    for (let y = 246 + drift; y < 650; y += 82) {
+      const depth = Math.max(.45, (y - 195) / 390);
+      [-1, 1].forEach((side) => {
+        const edge = side < 0 ? 205 : 755;
+        const outer = side < 0 ? 0 : 960;
+        ctx.beginPath();
+        ctx.moveTo(edge, y - 10 * depth);
+        ctx.quadraticCurveTo((edge + outer) / 2, y + 11 * depth, outer, y + 5 * depth);
+        ctx.lineTo(outer, y + 31 * depth);
+        ctx.quadraticCurveTo((edge + outer) / 2, y + 39 * depth, edge, y + 19 * depth);
+        ctx.closePath();
+        ctx.fillStyle = y % 164 < 85 ? "#789557" : "#64884f";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(edge, y + 19 * depth);
+        ctx.quadraticCurveTo((edge + outer) / 2, y + 39 * depth, outer, y + 31 * depth);
+        ctx.strokeStyle = "rgba(126, 202, 191, .77)";
+        ctx.lineWidth = 3.8 * depth;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(edge, y + 24 * depth);
+        ctx.quadraticCurveTo((edge + outer) / 2, y + 44 * depth, outer, y + 36 * depth);
+        ctx.strokeStyle = "rgba(211, 228, 176, .44)";
+        ctx.lineWidth = 1.2 * depth;
+        ctx.stroke();
+      });
+    }
+  }
+
+  function drawRicePatch(x, y, scale, phase) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = "#aec96c";
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 4; i += 1) {
+      const sway = Math.sin(game.worldTime * 2.2 + phase + i) * 2;
+      ctx.beginPath();
+      ctx.moveTo(i * 5 - 8, 8);
+      ctx.quadraticCurveTo(i * 5 - 9 + sway, 0, i * 5 - 12 + sway, -5 - (i % 2) * 3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(i * 5 - 8, 8);
+      ctx.quadraticCurveTo(i * 5 - 4 + sway, 1, i * 5 - 1 + sway, -5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTree(x, y, scale, phase) {
+    const sway = Math.sin(game.worldTime * 1.4 + phase) * 3;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#6b533e";
+    ctx.fillRect(-4, -26, 8, 34);
+    ctx.strokeStyle = "#6b533e";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(-13, -32);
+    ctx.moveTo(1, -18);
+    ctx.lineTo(14, -34);
+    ctx.stroke();
+    ctx.fillStyle = "#496f4c";
+    [[0 + sway, -42, 18], [-13 + sway, -31, 14], [13 + sway, -31, 15], [2 + sway, -24, 13]].forEach(([cx, cy, radius]) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
     });
-    ctx.fillStyle = "#43565a";
-    ctx.fillRect(0, 377, canvas.width, 7);
+    ctx.fillStyle = "rgba(165, 188, 117, .65)";
+    ctx.beginPath();
+    ctx.arc(-5 + sway, -45, 7, 0, Math.PI * 2);
+    ctx.arc(7 + sway, -38, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBridge(x, y, scale, flip) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flip ? -scale : scale, scale);
+    ctx.fillStyle = "rgba(39, 50, 42, .24)";
+    ctx.fillRect(-40, 4, 80, 10);
+    ctx.fillStyle = "#8c6745";
+    ctx.fillRect(-38, -7, 76, 8);
+    ctx.fillStyle = "#c29a66";
+    for (let plank = -31; plank <= 31; plank += 11) ctx.fillRect(plank, -7, 2, 8);
+    ctx.strokeStyle = "#805e42";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-38, -8);
+    ctx.quadraticCurveTo(0, -24, 38, -8);
+    ctx.moveTo(-34, -3);
+    ctx.lineTo(-34, -12);
+    ctx.moveTo(34, -3);
+    ctx.lineTo(34, -12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSluice(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#705d43";
+    ctx.fillRect(-16, -24, 5, 34);
+    ctx.fillRect(11, -24, 5, 34);
+    ctx.fillStyle = "#9e855b";
+    ctx.fillRect(-13, -21, 26, 5);
+    ctx.fillStyle = "#5b5140";
+    ctx.fillRect(-10, -14, 20, 20);
+    ctx.fillStyle = "#83c7bd";
+    ctx.fillRect(-7, -11, 14, 13);
+    ctx.fillStyle = "rgba(221, 244, 220, .8)";
+    ctx.fillRect(-6, -8, 12, 2);
+    ctx.strokeStyle = "#d4b77a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -17);
+    ctx.lineTo(0, -28);
+    ctx.arc(0, -30, 3, .1, Math.PI * 1.9);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRock(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "rgba(46, 61, 43, .22)";
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 23, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#788078";
+    ctx.beginPath();
+    ctx.moveTo(-19, 6);
+    ctx.lineTo(-15, -5);
+    ctx.lineTo(-5, -12);
+    ctx.lineTo(7, -10);
+    ctx.lineTo(18, -1);
+    ctx.lineTo(20, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(210, 216, 193, .56)";
+    ctx.beginPath();
+    ctx.moveTo(-12, -3);
+    ctx.lineTo(-4, -10);
+    ctx.lineTo(4, -9);
+    ctx.lineTo(-1, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPaddyDetails() {
+    const drift = game.roadOffset * .16;
+    const patches = [
+      [37, 327, .62, 1], [116, 367, .8, 3], [49, 433, 1.02, 4], [151, 492, 1.13, 6],
+      [804, 318, .63, 2], [901, 364, .78, 4], [825, 442, 1, 7], [925, 516, 1.1, 8],
+      [84, 548, 1.15, 5], [876, 568, 1.15, 2],
+    ];
+    patches.forEach(([x, baseY, scale, phase]) => {
+      const y = 285 + ((baseY - 285 + drift * .52) % 340);
+      drawRicePatch(x, y, scale, phase);
+    });
+
+    const landmarks = [
+      { x: 74, y: 306, type: "tree", scale: .88, phase: 1 },
+      { x: 887, y: 293, type: "tree", scale: .97, phase: 2 },
+      { x: 122, y: 373, type: "bridge", scale: .84, flip: false },
+      { x: 839, y: 411, type: "bridge", scale: .92, flip: true },
+      { x: 39, y: 455, type: "sluice", scale: .83 },
+      { x: 922, y: 493, type: "sluice", scale: .91 },
+      { x: 180, y: 536, type: "rock", scale: .75 },
+      { x: 787, y: 559, type: "rock", scale: .85 },
+      { x: 45, y: 583, type: "tree", scale: .73, phase: 4 },
+      { x: 921, y: 584, type: "tree", scale: .77, phase: 5 },
+    ];
+    landmarks.forEach((landmark) => {
+      const y = 270 + ((landmark.y - 270 + drift) % 360);
+      if (landmark.type === "tree") drawTree(landmark.x, y, landmark.scale, landmark.phase);
+      else if (landmark.type === "bridge") drawBridge(landmark.x, y, landmark.scale, landmark.flip);
+      else if (landmark.type === "sluice") drawSluice(landmark.x, y, landmark.scale);
+      else drawRock(landmark.x, y, landmark.scale);
+    });
+  }
+
+  function drawRoadDebris() {
+    const offset = game.roadOffset % 147;
+    for (let i = 0; i < 8; i += 1) {
+      const y = ((i * 147 + offset) % 610) + 225;
+      const x = i % 2 === 0 ? 222 : 739;
+      ctx.fillStyle = "rgba(186, 168, 126, .55)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 3 + i % 3, 1.5, -.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawScooter() {
