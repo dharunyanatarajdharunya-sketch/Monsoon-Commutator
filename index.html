@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a2b">
+    <meta name="description" content="Ride through the rain in Monsoon Commute, a cozy little arcade game.">
+    <title>Monsoon Commute</title>
+    <link rel="icon" href="assets/monsoon-emblem.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Monsoon Commute home" data-action="home">
+          <img src="assets/monsoon-emblem.svg" alt="" width="34" height="34">
+          <span>MONSOON<span class="brand-light"> COMMUTE</span></span>
+        </a>
+        <span class="topbar-note"><span class="status-dot"></span> A LITTLE RAINY-DAY ARCADE GAME</span>
+      </header>
+
+      <section class="game-frame" aria-label="Monsoon Commute game">
+        <div class="screen screen-menu" data-screen="menu">
+          <div class="menu-art" aria-hidden="true">
+            <div class="sun-glow"></div>
+            <div class="city city-back"></div>
+            <div class="city city-front"></div>
+            <div class="road-art"><span></span><span></span><span></span></div>
+            <div class="art-scooter"><span class="scooter-head"></span><span class="scooter-body"></span><span class="scooter-wheel wheel-left"></span><span class="scooter-wheel wheel-right"></span></div>
+            <span class="art-star star-one">✦</span>
+            <span class="art-star star-two">✦</span>
+            <span class="art-rain rain-one"></span><span class="art-rain rain-two"></span><span class="art-rain rain-three"></span>
+          </div>
+          <div class="menu-content">
+            <p class="eyebrow"><span class="eyebrow-line"></span> YOUR NEXT STOP: SOMEWHERE NICE</p>
+            <h1>Monsoon<br><span>Commute</span></h1>
+            <p class="intro">A little scooter. A lot of rain.<br>Make it home with the good stuff.</p>
+            <div class="menu-actions">
+              <button class="button button-primary" data-action="levels"><span>Choose your route</span><span class="button-arrow">→</span></button>
+              <button class="button button-quiet" data-action="instructions">How to play <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="menu-footer"><span>☂ &nbsp; BEST ENJOYED WITH THE SOUND OF RAIN</span><span>01 — 03</span></div>
+          </div>
+          <div class="menu-stamp" aria-hidden="true"><span>TAKE<br>IT SLOW</span><b>✳</b></div>
+        </div>
+
+        <section class="screen screen-levels" data-screen="levels" hidden aria-labelledby="levels-title">
+          <div class="screen-heading">
+            <button class="back-button" data-action="home" aria-label="Back to home">←</button>
+            <div><p class="eyebrow">PICK A LITTLE ADVENTURE</p><h2 id="levels-title">Choose your route<span>.</span></h2></div>
+          </div>
+          <p class="screen-copy">Every route has its own rhythm. You can always come back for another ride.</p>
+          <div class="level-grid">
+            <button class="level-card" data-level="0">
+              <span class="level-number">ROUTE 01</span><span class="level-icon">☂</span>
+              <strong>City Drizzle</strong><span class="level-description">The neighborhood loop. Easy does it.</span>
+              <span class="level-meta"><span>CHILL</span><span>600 m&nbsp; →</span></span>
+            </button>
+            <button class="level-card" data-level="1">
+              <span class="level-number">ROUTE 02</span><span class="level-icon">☁</span>
+              <strong>Market Rush</strong><span class="level-description">Busy streets, one last stop to make.</span>
+              <span class="level-meta"><span>STEADY</span><span>900 m&nbsp; →</span></span>
+            </button>
+            <button class="level-card" data-level="2">
+              <span class="level-number">ROUTE 03</span><span class="level-icon">✳</span>
+              <strong>Hilltop Home</strong><span class="level-description">A long way up. Worth the view.</span>
+              <span class="level-meta"><span>SPICY</span><span>1200 m&nbsp; →</span></span>
+            </button>
+          </div>
+          <div class="levels-footer"><span>← → or A / D to steer</span><span>SPACE to pause</span><span>COLLECT THE GLOWING STARS ✦</span></div>
+        </section>
+
+        <section class="screen screen-instructions" data-screen="instructions" hidden aria-labelledby="instructions-title">
+          <div class="screen-heading">
+            <button class="back-button" data-action="home" aria-label="Back to home">←</button>
+            <div><p class="eyebrow">A NOTE BEFORE YOU GO</p><h2 id="instructions-title">The short version<span>.</span></h2></div>
+          </div>
+          <p class="screen-copy">Take a breath, tuck your scarf in, and keep an eye on the road.</p>
+          <div class="instruction-grid">
+            <article class="instruction-card"><span class="instruction-icon">↔</span><div><h3>Find your line</h3><p>Use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to weave around the road. On a phone, use the arrows.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon star-icon">✦</span><div><h3>Pick up the good stuff</h3><p>Collect glowing stars along the way for a little extra score.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">☂</span><div><h3>Watch the puddles</h3><p>Three bumps and the ride is over. Make it to the end of your route to get home.</p></div></article>
+            <article class="instruction-card"><span class="instruction-icon">Ⅱ</span><div><h3>Take a breather</h3><p>Press <kbd>Space</kbd> or the pause button whenever you need a moment.</p></div></article>
+          </div>
+          <button class="button button-primary instruction-cta" data-action="levels"><span>Sounds good — choose a route</span><span class="button-arrow">→</span></button>
+        </section>
+
+        <section class="screen screen-game" data-screen="game" hidden aria-label="Gameplay">
+          <div class="game-hud">
+            <div class="hud-route"><span class="hud-pin">●</span><div><span class="hud-label">ON YOUR WAY</span><strong id="hud-route-name">CITY DRIZZLE</strong></div></div>
+            <div class="hud-progress"><div class="progress-label"><span>HOME IS THIS WAY</span><strong><span id="hud-distance">0</span><span class="hud-divider"> / </span><span id="hud-target">600</span> m</strong></div><div class="progress-track"><span id="progress-fill"></span></div></div>
+            <div class="hud-score"><span class="hud-label">GOOD FINDS</span><strong>✦ <span id="hud-score">0000</span></strong></div>
+            <div class="hud-hearts" id="hud-hearts" aria-label="3 bumps remaining">♥ ♥ ♥</div>
+            <button class="pause-button" data-action="pause" aria-label="Pause game">Ⅱ</button>
+          </div>
+          <canvas id="game-canvas" width="960" height="600" aria-label="Scooter driving game. Use left and right arrow keys to avoid obstacles and collect stars."></canvas>
+          <div class="game-controls" aria-label="Touch controls">
+            <button class="control-button" data-steer="left" aria-label="Steer left">←</button>
+            <span>KEEP ROLLING</span>
+            <button class="control-button" data-steer="right" aria-label="Steer right">→</button>
+          </div>
+          <div class="game-message" id="game-message" hidden>
+            <div class="message-card">
+              <p class="eyebrow" id="message-eyebrow">JUST A LITTLE BREAK</p>
+              <h2 id="message-title">Take a breather<span>.</span></h2>
+              <p id="message-copy">The rain will wait. Your route is right where you left it.</p>
+              <button class="button button-primary" data-action="resume"><span>Back on the road</span><span class="button-arrow">→</span></button>
+              <button class="button button-quiet message-secondary" data-action="restart">Start this route over</button>
+              <button class="button button-quiet message-secondary" data-action="levels">Choose a different route</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <footer class="page-footer"><span>MADE FOR RAINY DAYS <span class="footer-heart">♥</span></span><span>NO RUSH. YOU'LL GET THERE.</span></footer>
+      <p class="sr-only" id="announcer" aria-live="polite"></p>
+    </main>
+  </body>
+</html>
