@@ -46,6 +46,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 }
 .topbar-note { display: inline-flex; align-items: center; gap: 9px; color: #a1afbb; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px rgba(164, 226, 202, .65); }
+.sound-toggle { padding: 7px 10px; border: 1px solid rgba(164, 226, 202, .32); border-radius: 5px; background: rgba(25, 45, 54, .58); color: var(--mint); font: 9px var(--mono); cursor: pointer; white-space: nowrap; }
+.sound-toggle:hover { border-color: var(--mint); background: rgba(35, 62, 67, .78); }
+.sound-toggle:disabled { opacity: .6; cursor: not-allowed; }
 
 .game-frame {
   position: relative;
@@ -196,7 +199,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .rotor-hub { fill: #a4e2ca; stroke: #f2dfad; stroke-width: 2; }
 .circuit-rotor { transform-origin: 180px 71px; animation: rotor-spin 8s linear infinite; }
 .brush-arm, .brush-contact { fill: none; stroke: #9c8057; stroke-width: 5; stroke-linecap: round; }
-.brush-contact { stroke: #f1d599; stroke-width: 7; }
+.brush-contact { stroke: #f1d599; stroke-width: 7; transition: transform .24s ease, stroke .2s ease; }
 .brush-contact.is-flipped { transform: rotate(180deg); transform-origin: 180px 71px; }
 .circuit-board.is-ready .brush-contact { stroke: #a4e2ca; }
 .circuit-board.is-error .brush-contact { stroke: #e58b79; }
@@ -218,6 +221,8 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
 .brush-toggle small { color: #9eafb6; font: 7px var(--mono); letter-spacing: .08em; }
 .brush-toggle strong { font: 500 12px var(--sans); }
 .flip-mark { color: #9bb0b2; font-size: 17px; }
+.brush-toggle .flip-mark { transition: transform .22s ease; }
+.brush-toggle:active .flip-mark { transform: rotate(180deg) scale(1.12); }
 .circuit-feedback { min-height: 31px; margin: 12px 0 7px; color: #b6c3c4; font-size: 10px; line-height: 1.5; }
 .circuit-feedback.is-good { color: #a4e2ca; }
 .circuit-feedback.is-error { color: #eea89e; }
@@ -258,6 +263,7 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   body { padding: 16px 14px 14px; }
   .topbar { margin-bottom: 10px; }
   .topbar-note { font-size: 7px; }
+  .sound-toggle { padding: 6px 8px; font-size: 8px; }
   .game-frame, .screen { min-height: 560px; }
   .menu-content { width: 64%; padding-left: 7%; }
   .menu-content h1 { font-size: clamp(51px, 10vw, 70px); }
@@ -284,6 +290,8 @@ kbd { display: inline-block; min-width: 19px; padding: 1px 4px; border: 1px soli
   .brand { gap: 7px; font-size: 9px; }
   .brand img { width: 27px; height: 27px; }
   .topbar-note { max-width: 130px; font-size: 6px; line-height: 1.5; }
+  .topbar-note { display: none; }
+  .sound-toggle { padding: 6px 7px; font-size: 7px; }
   .game-frame, .screen { min-height: 620px; border-radius: 9px; }
   .screen-menu { align-items: flex-start; }
   .menu-art { inset: 0; opacity: .44; }

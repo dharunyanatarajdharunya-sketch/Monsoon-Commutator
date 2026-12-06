@@ -36,11 +36,124 @@
     floodHits: 0,
     tutorialStep: -1,
     checkpoint: null,
+    soundEnabled: true,
+    audio: { context: null, noiseBuffer: null, sources: [] },
   };
 
   const $ = (selector) => document.querySelector(selector);
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const random = (min, max) => min + Math.random() * (max - min);
+
+  function updateSoundButton() {
+    const button = $(".sound-toggle");
+    if (!button) return;
+    button.textContent = game.soundEnabled ? "♫ Sound on" : "♫ Sound off";
+    button.setAttribute("aria-pressed", String(game.soundEnabled));
+    button.setAttribute("aria-label", game.soundEnabled ? "Mute environmental sounds" : "Enable environmental sounds");
+  }
+
+  function createNoiseBuffer(context) {
+    const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
+    return buffer;
+  }
+
+  function startAmbientAudio() {
+    if (!game.soundEnabled) return;
+    const AudioContextType = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextType) {
+      game.soundEnabled = false;
+      updateSoundButton();
+      $("#announcer").textContent = "Environmental sounds are not supported by this browser.";
+      $(".sound-toggle").disabled = true;
+      return;
+    }
+
+    const audio = game.audio;
+    if (!audio.context) {
+      audio.context = new AudioContextType();
+      audio.noiseBuffer = createNoiseBuffer(audio.context);
+      [
+        { type: "lowpass", frequency: 850, volume: .012 },
+        { type: "bandpass", frequency: 310, volume: .005 },
+      ].forEach((layer) => {
+        const source = audio.context.createBufferSource();
+        const filter = audio.context.createBiquadFilter();
+        const gain = audio.context.createGain();
+        source.buffer = audio.noiseBuffer;
+        source.loop = true;
+        filter.type = layer.type;
+        filter.frequency.value = layer.frequency;
+        gain.gain.value = layer.volume;
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(audio.context.destination);
+        source.start();
+        audio.sources.push(source);
+      });
+    }
+    if (audio.context.state === "suspended") {
+      audio.context.resume().catch(() => {
+        $("#announcer").textContent = "Sound could not start. Use the sound button to try again.";
+      });
+    }
+  }
+
+  function pauseAmbientAudio() {
+    if (game.audio.context && game.audio.context.state === "running") {
+      game.audio.context.suspend().catch(() => {
+        $("#announcer").textContent = "Environmental sounds could not be paused.";
+      });
+    }
+  }
+
+  function playTone(startFrequency, endFrequency, duration, waveform, volume) {
+    const context = game.audio.context;
+    if (!game.soundEnabled || !context || context.state !== "running") return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(startFrequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), now + duration);
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + .02);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+  }
+
+  function playSwitchSound(correct) {
+    playTone(correct ? 560 : 260, correct ? 760 : 180, .09, "triangle", .025);
+  }
+
+  function playSparkSound() {
+    playTone(320, 920, .14, "sawtooth", .018);
+  }
+
+  function playWaterSplash() {
+    const context = game.audio.context;
+    if (!game.soundEnabled || !context || context.state !== "running" || !game.audio.noiseBuffer) return;
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    source.buffer = game.audio.noiseBuffer;
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1200, now);
+    filter.frequency.exponentialRampToValueAtTime(260, now + .24);
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(.04, now + .025);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + .25);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(context.destination);
+    source.start(now);
+    source.stop(now + .26);
+  }
 
   function startGameLoop() {
     if (game.frameRunning) return;
@@ -57,6 +170,8 @@
     message.hidden = !["paused", "gameover", "complete"].includes(nextState);
     mechanismPanel.hidden = nextState !== "puzzle";
     if (activeScreen === "game" && ["playing", "puzzle"].includes(nextState)) startGameLoop();
+    if (game.soundEnabled && ["playing", "puzzle"].includes(nextState)) startAmbientAudio();
+    else pauseAmbientAudio();
     if (["paused", "gameover", "complete", "puzzle"].includes(nextState)) game.lastTime = 0;
   }
 
@@ -106,6 +221,8 @@
       gateOpening: .35,
       pressure: .3,
       overflowing: false,
+      splashStartedAt: 0,
+      splashUntil: 0,
     }));
     game.distance = 0;
     game.score = 0;
@@ -135,7 +252,7 @@
       ["Flip the brush contacts", "Match each brush to its highlighted segment. A correct pair closes the direct-current circuit.", "Flip a brush contact to continue."],
       ["Test the current", "When both contacts match, test the current. A wrong connection interrupts power and raises pressure.", "Connect the current to continue."],
       ["Control the water", "Use the sluice slider to lower pressure. If power drops, the channel rises faster.", "Adjust the gate to continue."],
-      ["Keep the rotor in time", "Watch the countdown. When FLIP NOW appears, flip both brushes together before the window closes.", "Catch one rotor reversal to finish the guide."],
+      ["Keep the rotor in time", "Your first turn is slow. Flip both brushes during FLIP NOW; each clean reversal speeds the rotor a little.", "Catch one rotor reversal to finish the guide."],
       ["You’re ready", "Keep the current steady, balance the water, and reach the finish flag. Your checkpoints save each repaired wheel.", "Tutorial complete."],
     ];
     const [title, copy, prompt] = lessons[Math.min(step, lessons.length - 1)];
@@ -173,6 +290,7 @@
         brushes: { ...mechanism.brushes },
         commutatorPhase: mechanism.commutatorPhase,
         timingFlips: mechanism.timingFlips,
+        phasePeriod: mechanism.phasePeriod,
         waterLevel: mechanism.waterLevel,
         gateOpening: mechanism.gateOpening,
         pressure: mechanism.pressure,
@@ -274,6 +392,11 @@
       checkCurrent();
     } else if (action === "flip-brushes") {
       flipBrushesTogether();
+    } else if (action === "sound-toggle") {
+      game.soundEnabled = !game.soundEnabled;
+      updateSoundButton();
+      if (game.soundEnabled && ["playing", "puzzle"].includes(game.state)) startAmbientAudio();
+      else pauseAmbientAudio();
     }
   }
 
@@ -640,6 +763,24 @@
         ctx.stroke();
       }
 
+      if (game.worldTime < mechanism.splashUntil) {
+        const splashProgress = clamp((game.worldTime - mechanism.splashStartedAt) / .68, 0, 1);
+        ctx.strokeStyle = `rgba(222, 250, 225, ${1 - splashProgress})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(x, surfaceY + 4, 8 + splashProgress * 38, 2 + splashProgress * 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let drop = 0; drop < 6; drop += 1) {
+          const direction = drop % 2 ? 1 : -1;
+          const travel = splashProgress * (15 + (drop % 3) * 6);
+          const dropY = surfaceY - Math.sin(splashProgress * Math.PI) * (20 + (drop % 3) * 5);
+          ctx.fillStyle = `rgba(225, 251, 230, ${1 - splashProgress})`;
+          ctx.beginPath();
+          ctx.ellipse(x + direction * travel, dropY, 1.5, 3, direction * .3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
       const gateY = 488 - mechanism.gateOpening * 13;
       ctx.fillStyle = "#796246";
       ctx.fillRect(x - 51, gateY - 4, 5, 25);
@@ -804,7 +945,7 @@
     if (x < -60 || x > canvas.width + 60) return;
     const y = mechanism.y;
     const wheelY = y - 41;
-    const rotation = game.worldTime * (mechanism.currentOn ? .62 : .28) + mechanism.phase;
+    const rotation = game.worldTime * (Math.PI * 2 / (mechanism.currentOn ? mechanism.phasePeriod : 12)) + mechanism.phase;
     if (game.tutorialStep === 2 && !mechanism.active) {
       ctx.strokeStyle = "rgba(240, 212, 143, .95)";
       ctx.shadowColor = "#f0d48f";
@@ -900,6 +1041,20 @@
         ctx.fillStyle = spark % 2 ? "#b8efca" : "#f1d78f";
         ctx.fillRect(x + Math.sin(game.worldTime * 4 + spark) * 10, sparkY, 3, 3);
       }
+      if (Math.sin(game.worldTime * 17 + mechanism.phase) > .35) {
+        ctx.save();
+        ctx.strokeStyle = "#edffd0";
+        ctx.shadowColor = "#8fffd0";
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 24, wheelY - 11);
+        ctx.lineTo(x + 31, wheelY - 17);
+        ctx.lineTo(x + 27, wheelY - 23);
+        ctx.lineTo(x + 35, wheelY - 29);
+        ctx.stroke();
+        ctx.restore();
+      }
       const currentX = x - 96 + ((game.worldTime * 85 + mechanism.phase * 17) % 66);
       ctx.fillStyle = "#d5f6b0";
       ctx.shadowColor = "#8fffd0";
@@ -993,6 +1148,8 @@
   function updatePuzzlePanel() {
     const mechanism = game.puzzleMechanism;
     if (!mechanism) return;
+    $(".circuit-rotor").style.animationDuration = `${mechanism.phasePeriod}s`;
+    $(".circuit-rotor").style.animationDuration = `${mechanism.phasePeriod}s`;
     const connected = brushesMatchPhase(mechanism, mechanism.commutatorPhase);
     const oldPhaseConnected = mechanism.phaseTransitionUntil > game.worldTime
       && brushesMatchPhase(mechanism, mechanism.transitionOldPhase);
@@ -1069,6 +1226,9 @@
       mechanism.pressure = clamp(.18 + mechanism.waterLevel * .76 + (1 - mechanism.gateOpening) * .32, 0, 1.25);
       mechanism.overflowing = mechanism.waterLevel >= .96;
       if (mechanism.overflowing && !wasOverflowing) {
+        mechanism.splashStartedAt = game.worldTime;
+        mechanism.splashUntil = game.worldTime + .68;
+        playWaterSplash();
         $("#announcer").textContent = "A terrace channel is overflowing. Open its sluice gate to bring the water down.";
       }
       if (game.puzzleMechanism === mechanism) updateWaterDisplay(mechanism);
@@ -1142,6 +1302,7 @@
     mechanism.feedback = connected ? "correct" : "incorrect";
     mechanism.feedbackUntil = game.worldTime + 1.5;
     if (connected) {
+      playSparkSound();
       const newlyPowered = !mechanism.active;
       if (newlyPowered) {
         mechanism.active = true;
@@ -1157,6 +1318,7 @@
         saveCheckpoint();
       }
     } else {
+      playSwitchSound(false);
       interruptCurrent(mechanism, "Incorrect switching interrupted current and increased water pressure.");
     }
     updatePuzzlePanel();
@@ -1181,6 +1343,10 @@
     if (mechanism.phaseTransitionUntil <= game.worldTime || mechanism.transitionResolved) return;
     mechanism.transitionResolved = true;
     mechanism.timingFlips += 1;
+    mechanism.phasePeriod = Math.max(mechanism.minPhasePeriod, mechanism.phasePeriod - .45);
+    mechanism.nextPhaseAt = Math.max(game.worldTime + 2.6, mechanism.nextPhaseAt - .45);
+    playSparkSound();
+    $("#announcer").textContent = `Good timing. Rotor speed increased a little; reversal now every ${mechanism.phasePeriod.toFixed(1)} seconds.`;
     advanceTutorial(6, 7);
     saveCheckpoint();
   }
@@ -1279,6 +1445,9 @@
       player.grounded = false;
       game.waterCooldown = 1.05;
       game.floodHits += 1;
+      floodCollision.splashStartedAt = game.worldTime;
+      floodCollision.splashUntil = game.worldTime + .68;
+      playWaterSplash();
       $("#announcer").textContent = "Overflow! The current pushed you back.";
       if (game.floodHits >= 3) {
         showResult(false);
@@ -1328,6 +1497,7 @@
       mechanism.brushes[contact] = 1 - mechanism.brushes[contact];
       mechanism.feedback = "";
       const connected = brushesMatchPhase(mechanism, mechanism.commutatorPhase);
+      playSwitchSound(connected);
       const inTimingWindow = mechanism.phaseTransitionUntil > game.worldTime;
       if (mechanism.active && mechanism.currentOn && !connected && !inTimingWindow) {
         interruptCurrent(mechanism, "Incorrect switching interrupted current and increased water pressure.");
