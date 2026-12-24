@@ -3,7 +3,7 @@
 (() => {
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
-  const screens = [...document.querySelectorAll("[data-screen]")];
+  const screens = [...document.querySelectorAll("[data-screen]")]; 
   const message = document.querySelector("#game-message");
   const mechanismPanel = document.querySelector("#mechanism-panel");
   const progressStorageKey = "monsoon-commute-progress-v1";
